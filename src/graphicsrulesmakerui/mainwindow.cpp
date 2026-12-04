@@ -479,12 +479,20 @@ void MainWindow::save()
 
     if (manualSave) { // Not 'else' -> manualSave may have been toggled by the back-up process
         qDebug() << "- Prompt to save to location";
-        QMessageBox::StandardButton result = QMessageBox::warning(this, tr("Saving files"),
-            tr("The files cannot be saved to the game directory (it is not writable).\n\n"
-               "They will instead be saved to a temporary directory."
-               "You will need to copy them to the game directory manually.\n\n"
-               "Alternatively it may help to restart the Graphics Rules Maker as Administrator."
-            ), QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok
+        const bool ts4Writer = !m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase();
+        const QString fallbackInstructions = ts4Writer
+            ? tr("The ConfigOverride folder cannot be written to.\n\n"
+                 "The files will instead be saved to a temporary directory. "
+                 "Copy GraphicsRules.sgr and Ts4CommonRules.sgr from there into:\n%1\n\n"
+                 "Do not copy them into Game/Bin or replace the original EA files.")
+                  .arg(QDir::toNativeSeparators(deploymentDirectory.absolutePath()))
+            : tr("The files cannot be saved to the game directory (it is not writable).\n\n"
+                 "They will instead be saved to a temporary directory. "
+                 "You will need to copy them to the game directory manually.");
+        QMessageBox::StandardButton result = QMessageBox::warning(
+            this, tr("Saving files"),
+            fallbackInstructions + tr("\n\nAlternatively it may help to restart the Graphics Rules Maker as Administrator."),
+            QMessageBox::Ok | QMessageBox::Cancel, QMessageBox::Ok
         );
         if (result == QMessageBox::Cancel) {
             return;
@@ -531,7 +539,9 @@ void MainWindow::saveGraphicRules()
 
     QString destination = QFileDialog::getSaveFileName(this, tr("Save %1").arg(defaultName),
                                  startDir,
-                                 tr("SimCity Graphic Rules files (*.sgr);;All files (*.*)")
+                                 m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()
+                                     ? tr("SimCity Graphic Rules files (*.sgr);;All files (*.*)")
+                                     : tr("The Sims 4 Graphics Rules files (*.sgr);;All files (*.*)")
     );
 
     if (destination.isEmpty()) {
