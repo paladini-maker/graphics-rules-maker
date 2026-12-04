@@ -55,7 +55,10 @@ QDir Sims4GameWriter::findGameDirectory() const
 #endif
     for (const QString& candidate : candidates) {
         const QDir directory(candidate);
-        if (gameExecutable(directory).exists() && rulesFileName(directory).isFile()) return directory;
+        const QFileInfo rules = rulesFileName(directory);
+        const QFileInfo cards = databaseFileName(directory);
+        const QFileInfo common(rules.dir().absoluteFilePath(QStringLiteral("Ts4CommonRules.sgr")));
+        if (gameExecutable(directory).exists() && rules.isFile() && cards.isFile() && common.isFile()) return directory;
     }
     return QDir();
 }

@@ -351,6 +351,12 @@ void MainWindow::locateGameFiles(const QDir& directory)
     }
 
     if (!m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
+        // Validate the native GPU catalogue exists, but never parse or rewrite it.
+        const QFileInfo gpuCatalogue = m_graphicsRulesWriter->plugin()->databaseFileName(directory);
+        if (!gpuCatalogue.exists() || !gpuCatalogue.isFile() || !gpuCatalogue.isReadable()) {
+            setStatus(tr("Cannot find the EA GraphicsCards.sgr catalogue."), false);
+            return;
+        }
         const QStringList companions = m_graphicsRulesWriter->plugin()->companionFileNames();
         for (const QString& companion : companions) {
             QFileInfo companionFile(graphicsRulesFile.dir().absoluteFilePath(companion));
