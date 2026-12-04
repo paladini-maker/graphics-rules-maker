@@ -397,7 +397,7 @@ void MainWindow::tabOpen(int tabIndex)
 
     if (ui->mainTabs->currentWidget() == ui->graphicsRulesTab && m_graphicsRulesWriter->plugin()) {
         QBuffer buffer;
-        buffer.open(QIODevice::WriteOnly | QIODevice::Text);
+        buffer.open(QIODevice::WriteOnly);
         m_graphicsRulesWriter->plugin()->write(m_currentGameSettingsWidget->settings(), &buffer);
         QString plainText(buffer.data());
         buffer.close();
@@ -540,13 +540,23 @@ void MainWindow::saveGraphicRules()
     }
 
     QFile dst(destination);
-    if (!dst.open(QIODevice::Truncate | QIODevice::WriteOnly | QIODevice::Text)) {
+    QIODevice::OpenMode mode = QIODevice::Truncate | QIODevice::WriteOnly;
+    // The TS4 writer emits the original EA bytes and line endings; do not let
+    // QIODevice::Text translate CRLF a second time on Windows.
+    if (m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) mode |= QIODevice::Text;
+    if (!dst.open(mode)) {
         QMessageBox::critical(this, tr("Error"), tr("File '%1' cannot be written to.").arg(QDir::toNativeSeparators(destination)));
         return;
     }
 
     m_graphicsRulesWriter->plugin()->write(m_currentGameSettingsWidget->settings(), &dst);
     dst.close();
+
+    if (!m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
+        QMessageBox::information(this, tr("SGR dependency"),
+            tr("This preview export contains GraphicsRules.sgr only. The EA script includes Ts4CommonRules.sgr. "
+               "Use Save All to deploy the complete dependency set to ConfigOverride."));
+    }
 
     QMessageBox::information(this, tr("File saved"), tr("Graphics rules saved to '%1'.").arg(QDir::toNativeSeparators(destination)));
 }
