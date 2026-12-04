@@ -146,16 +146,68 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
         if (!allowList.isEmpty() && !allowList.contains(it.key())) continue;
         const SgrOption& option = it.value();
         auto* combo = new QComboBox(page);
-        for (const QString& token : option.values) {
-            QString label = token;
-            if (label.startsWith(QLatin1Char('$'))) label.remove(0, 1);
-            combo->addItem(label, token);
-        }
         const QString initialValue = option.values.contains(option.defaultValue)
             ? option.defaultValue
             : QStringLiteral("__EA_DEFAULT__");
         if (initialValue == QStringLiteral("__EA_DEFAULT__")) {
             combo->addItem(tr("EA / game default (unchanged)"), initialValue);
+        }
+        for (const QString& token : option.values) {
+            QString label = token;
+            if (label.startsWith(QLatin1Char('
+        const int selected = combo->findData(initialValue);
+        if (selected < 0) continue;
+        combo->setCurrentIndex(selected);
+        combo->setToolTip(tr("EA SGR option: %1").arg(it.key()));
+        form->addRow(displayName(it.key()) + QStringLiteral("  [") + it.key() + QStringLiteral("]"), combo);
+
+        Control control;
+        control.group = group;
+        control.option = it.key();
+        control.initialValue = initialValue;
+        control.combo = combo;
+        m_controls.append(control);
+    }
+
+    if (form->rowCount() == 0) {
+        delete scroll;
+        return;
+    }
+    scroll->setWidget(page);
+    tabs->addTab(scroll, title);
+}
+
+QVariantMap Sims4SettingsWidget::settings() const
+{
+    QVariantMap result;
+    QVariantMap graphics;
+    QVariantMap common;
+    for (const Control& control : m_controls) {
+        const QString selected = control.combo->currentData().toString();
+        if (selected == control.initialValue) continue;
+        if (control.group == QStringLiteral("graphics")) graphics.insert(control.option, selected);
+        else if (control.group == QStringLiteral("common")) common.insert(control.option, selected);
+    }
+    if (!graphics.isEmpty()) result.insert(QStringLiteral("graphics"), graphics);
+    if (!common.isEmpty()) result.insert(QStringLiteral("common"), common);
+    return result;
+}
+
+void Sims4SettingsWidget::setSettings(const QVariantMap& settings)
+{
+    const QVariantMap graphics = settings.value(QStringLiteral("graphics")).toMap();
+    const QVariantMap common = settings.value(QStringLiteral("common")).toMap();
+    for (const Control& control : m_controls) {
+        const QVariantMap group = control.group == QStringLiteral("graphics") ? graphics : common;
+        if (!group.contains(control.option)) continue;
+        const int index = control.combo->findData(group.value(control.option).toString());
+        if (index >= 0) control.combo->setCurrentIndex(index);
+    }
+}
+
+#include "moc_sims4settings.cpp"
+))) label.remove(0, 1);
+            combo->addItem(label, token);
         }
         const int selected = combo->findData(initialValue);
         if (selected < 0) continue;
