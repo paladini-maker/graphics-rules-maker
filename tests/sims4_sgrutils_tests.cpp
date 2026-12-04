@@ -202,6 +202,11 @@ int main(int argc, char** argv)
         const QVariantMap importedGraphics = imported.value(QStringLiteral("graphics")).toMap();
         const QVariantMap importedCommon = imported.value(QStringLiteral("common")).toMap();
 
+        ok &= expect(importedGraphics.size() == 34,
+                     "all 34 GraphicsRules options (30 enums and four integers) must import");
+        ok &= expect(importedCommon.size() == 6,
+                     "all six curated common display/engine options must import");
+
         const auto expectValue = [&ok](const QVariantMap& group,
                                        const QString& key,
                                        const QString& expected,
@@ -355,6 +360,23 @@ int main(int argc, char** argv)
 
         const QMap<QString, int> enumConstants =
             Sims4OptionsIni::parseEnumConstants(graphicsRules, commonRules);
+        const QMap<QString, QString> sharedQualityValues =
+            Sims4OptionsIni::numericValuesForSettings(
+                QStringList() << QStringLiteral("$Off")
+                              << QStringLiteral("$On")
+                              << QStringLiteral("$Low")
+                              << QStringLiteral("$Medium")
+                              << QStringLiteral("$High")
+                              << QStringLiteral("$VeryHigh"),
+                enumConstants);
+        ok &= expect(sharedQualityValues.value(QStringLiteral("$Off")) == QStringLiteral("0") &&
+                     sharedQualityValues.value(QStringLiteral("$On")) == QStringLiteral("1") &&
+                     sharedQualityValues.value(QStringLiteral("$Low")) == QStringLiteral("1") &&
+                     sharedQualityValues.value(QStringLiteral("$Medium")) == QStringLiteral("2") &&
+                     sharedQualityValues.value(QStringLiteral("$High")) == QStringLiteral("3") &&
+                     sharedQualityValues.value(QStringLiteral("$VeryHigh")) == QStringLiteral("4"),
+                     "Off/On and Low/Medium/High/VeryHigh values must map to EA seti constants");
+
         const QMap<QString, QString> visualQualityNumbers =
             Sims4OptionsIni::numericValuesForSettings(
                 QStringList() << QStringLiteral("$VisualQualityCustom")
