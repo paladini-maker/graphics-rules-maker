@@ -13,7 +13,8 @@ QByteArray patchQualityProfiles(const QByteArray& source,
                                 const QByteArray& commonRules = QByteArray());
 // Expand every VisualQuality optionProp into its referenced prop assignments and conditions.
 QVariantMap parseQualityProfileProperties(const QByteArray& source,
-                                          const QByteArray& commonRules = QByteArray());
+                                          const QByteArray& commonRules = QByteArray(),
+                                          bool includeAllPossibleSettings = true);
 // Insert profile-local prop overrides while retaining the EA condition that guards each assignment.
 QByteArray patchQualityProfileProperties(const QByteArray& source,
                                          const QVariantMap& overrides,
