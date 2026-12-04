@@ -133,19 +133,19 @@ QDir Sims4GameWriter::deploymentDirectory(const QDir& gameDirectory) const
 
     const QDir electronicArts(QDir(documents).filePath(QStringLiteral("Electronic Arts")));
     QString selectedUserDataPath;
-    bool selectedHasConfigOverride = false;
+    int selectedScore = -1;
     QDateTime selectedOptionsModified;
 
-    // The user-data folder name is localized by the game/region (for example,
-    // "The Sims 4" or "Los Sims 4"). Find the existing TS4 folder by its files
-    // instead of creating a parallel English-named directory.
+    // User-data folder names are localized (for example, "The Sims 4" or
+    // "Los Sims 4"). A Config.log marker is conclusive; the known Sims 4
+    // folder name also lets us find a new profile before Options.ini exists.
     if (electronicArts.exists()) {
         const QStringList folders = electronicArts.entryList(
             QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
         for (const QString& folderName : folders) {
             const QDir candidate(electronicArts.filePath(folderName));
             const QFileInfo optionsFile(candidate.filePath(QStringLiteral("Options.ini")));
-            if (!optionsFile.isFile()) continue;
+            const bool hasOptionsFile = optionsFile.isFile();
 
             bool confirmedSims4 = false;
             QFile configLog(candidate.filePath(QStringLiteral("Config.log")));
@@ -161,21 +161,24 @@ QDir Sims4GameWriter::deploymentDirectory(const QDir& gameDirectory) const
                 normalizedName.contains(QStringLiteral("sims4"));
             if (!confirmedSims4 && !knownSims4FolderName) continue;
 
-            const QDir existingOverride(candidate.filePath(QStringLiteral("ConfigOverride")));
-            const bool hasConfigOverride = existingOverride.exists();
-            const QDateTime optionsModified = optionsFile.lastModified();
+            const bool hasConfigOverride =
+                QDir(candidate.filePath(QStringLiteral("ConfigOverride"))).exists();
+            const int candidateScore = (confirmedSims4 ? 4 : 0) +
+                                       (hasOptionsFile ? 2 : 0) +
+                                       (hasConfigOverride ? 1 : 0);
+            const QDateTime optionsModified = hasOptionsFile
+                ? optionsFile.lastModified() : QDateTime();
 
             if (selectedUserDataPath.isEmpty() ||
-                (hasConfigOverride && !selectedHasConfigOverride) ||
-                (hasConfigOverride == selectedHasConfigOverride &&
+                candidateScore > selectedScore ||
+                (candidateScore == selectedScore &&
                  optionsModified > selectedOptionsModified)) {
                 selectedUserDataPath = candidate.absolutePath();
-                selectedHasConfigOverride = hasConfigOverride;
+                selectedScore = candidateScore;
                 selectedOptionsModified = optionsModified;
             }
         }
     }
-
     if (selectedUserDataPath.isEmpty()) {
         // Fresh installs may not have an Options.ini or Config.log yet.
         selectedUserDataPath = QDir(documents).filePath(
