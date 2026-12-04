@@ -16,6 +16,9 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QTabWidget>
+#include <QtWidgets/QTableWidget>
+#include <QtWidgets/QTableWidgetItem>
+#include <QtWidgets/QHeaderView>
 #include <QtWidgets/QVBoxLayout>
 #include <QtWidgets/QWidget>
 
@@ -253,6 +256,9 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
     const QVariantMap profiles = Sims4Sgr::parseQualityProfiles(graphicsRules);
     if (profiles.isEmpty()) return;
 
+    const QVariantMap expandedProperties =
+        Sims4Sgr::parseQualityProfileProperties(graphicsRules, commonRules, true);
+
     QByteArray allOptionRules = graphicsRules;
     if (!commonRules.isEmpty()) allOptionRules.append("\n").append(commonRules);
     const QMap<QString, SgrOption> options =
@@ -287,9 +293,9 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
         form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
         auto* note = new QLabel(
-            tr("These are the settings owned by this EA quality profile. "
-               "Keep EA profile default selected to preserve the original value or hardware-dependent branch. "
-               "An explicit choice overrides only this profile."),
+            tr("This profile exposes its twelve EA option selectors and every engine property expanded from them. "
+               "Each property row shows the EA source setting, original value and activation conditions. "
+               "A blank override preserves the full EA branch. An entered value affects this profile only."),
             page);
         note->setWordWrap(true);
         form->addRow(note);
@@ -355,6 +361,96 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
 
             form->addRow(displayName(optionName) + QStringLiteral("  [") + optionName + QStringLiteral("]"),
                          combo);
+        }
+
+        const QVariantList propertyRows = expandedProperties.value(profileName).toList();
+        auto* propertiesLabel = new QLabel(
+            tr("Expanded engine properties — %1 assignments (%2 possible source variants)")
+                .arg(propertyRows.size())
+                .arg(propertyRows.size()),
+            page);
+        propertiesLabel->setWordWrap(true);
+        form->addRow(propertiesLabel);
+
+        if (!propertyRows.isEmpty()) {
+            auto* table = new QTableWidget(propertyRows.size(), 5, page);
+            table->setHorizontalHeaderLabels(
+                QStringList() << tr("Source setting") << tr("EA prop") << tr("EA value")
+                              << tr("Activation / condition") << tr("Profile override"));
+            table->verticalHeader()->setVisible(false);
+            table->setAlternatingRowColors(true);
+            table->setWordWrap(false);
+            table->setSelectionBehavior(QAbstractItemView::SelectRows);
+            table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+            table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+            table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+            table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+            table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+            table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+
+            for (int rowIndex = 0; rowIndex < propertyRows.size(); ++rowIndex) {
+                const QVariantMap row = propertyRows.at(rowIndex).toMap();
+                const QString sourceOption = row.value(QStringLiteral("sourceOption")).toString();
+                const QString sourceSetting = row.value(QStringLiteral("sourceSetting")).toString();
+                const QString propertyName = row.value(QStringLiteral("property")).toString();
+                const QString eaValue = row.value(QStringLiteral("value")).toString();
+                const QString profileCondition = row.value(QStringLiteral("profileCondition")).toString();
+                const QString propertyCondition = row.value(QStringLiteral("propertyCondition")).toString();
+
+                QString activation = QStringLiteral("%1 = $%2").arg(sourceOption, sourceSetting);
+                if (!profileCondition.isEmpty()) {
+                    activation += tr("\nProfile branch: %1").arg(profileCondition);
+                }
+                if (!propertyCondition.isEmpty()) {
+                    activation += tr("\nProperty branch: %1").arg(propertyCondition);
+                }
+                if (profileCondition.isEmpty() && propertyCondition.isEmpty()) {
+                    activation += tr("\nNo additional condition; active when this setting is selected.");
+                }
+
+                const QString sourceLabel =
+                    sourceOption + QStringLiteral(" / $") + sourceSetting;
+                auto* sourceItem = new QTableWidgetItem(sourceLabel);
+                auto* propertyItem = new QTableWidgetItem(propertyName);
+                auto* valueItem = new QTableWidgetItem(eaValue);
+                auto* conditionItem = new QTableWidgetItem(activation);
+                for (QTableWidgetItem* item : {sourceItem, propertyItem, valueItem, conditionItem}) {
+                    item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+                    item->setToolTip(activation + tr("\nEA value: %1").arg(eaValue));
+                }
+                table->setItem(rowIndex, 0, sourceItem);
+                table->setItem(rowIndex, 1, propertyItem);
+                table->setItem(rowIndex, 2, valueItem);
+                table->setItem(rowIndex, 3, conditionItem);
+
+                auto* edit = new QLineEdit(table);
+                edit->setMaxLength(512);
+                edit->setPlaceholderText(tr("Keep EA value"));
+                edit->setToolTip(
+                    tr("Optional profile-local override. Leave blank to preserve the EA value and condition. "
+                       "A value here is emitted inside this profile and guarded by the same source conditions."));
+                connect(edit, &QLineEdit::textEdited, this,
+                        [this](const QString&) { emit settingsChanged(); });
+                table->setCellWidget(rowIndex, 4, edit);
+
+                Control propertyControl;
+                propertyControl.group = QStringLiteral("qualityProfileProperties");
+                propertyControl.profile = profileName;
+                propertyControl.propertyId = row.value(QStringLiteral("id")).toString();
+                propertyControl.propertyEdit = edit;
+                m_controls.append(propertyControl);
+                table->setRowHeight(rowIndex, 28);
+            }
+
+            table->setMinimumHeight(qMin(520, qMax(240, propertyRows.size() * 28 + 36)));
+            form->addRow(table);
+        } else {
+            auto* empty = new QLabel(
+                tr("EA defines no optionProp assignments or inherited properties for this profile. "
+                   "Choose the settings above to build a custom profile."),
+                page);
+            empty->setWordWrap(true);
+            form->addRow(empty);
         }
 
         if (form->rowCount() <= 1) {
@@ -463,8 +559,23 @@ QVariantMap Sims4SettingsWidget::settings() const
     QVariantMap result;
     QVariantMap graphics;
     QVariantMap common;
+    QVariantMap qualityProfiles;
+    QVariantMap qualityProfileProperties;
 
     for (const Control& control : m_controls) {
+        if (control.propertyEdit) {
+            const QString selected = control.propertyEdit->text().trimmed();
+            if (selected.isEmpty()) continue;
+
+            QVariantList overrides = qualityProfileProperties.value(control.profile).toList();
+            QVariantMap entry;
+            entry.insert(QStringLiteral("id"), control.propertyId);
+            entry.insert(QStringLiteral("value"), selected);
+            overrides.append(entry);
+            qualityProfileProperties.insert(control.profile, overrides);
+            continue;
+        }
+
         QString selected;
         if (control.integerEdit) {
             selected = control.integerEdit->text().trimmed();
@@ -476,12 +587,23 @@ QVariantMap Sims4SettingsWidget::settings() const
             continue;
         }
 
-        if (control.group == QStringLiteral("graphics")) graphics.insert(control.option, selected);
-        else if (control.group == QStringLiteral("common")) common.insert(control.option, selected);
+        if (control.group == QStringLiteral("qualityProfiles")) {
+            QVariantMap profileValues = qualityProfiles.value(control.profile).toMap();
+            profileValues.insert(control.option, selected);
+            qualityProfiles.insert(control.profile, profileValues);
+        } else if (control.group == QStringLiteral("graphics")) {
+            graphics.insert(control.option, selected);
+        } else if (control.group == QStringLiteral("common")) {
+            common.insert(control.option, selected);
+        }
     }
 
     if (!graphics.isEmpty()) result.insert(QStringLiteral("graphics"), graphics);
     if (!common.isEmpty()) result.insert(QStringLiteral("common"), common);
+    if (!qualityProfiles.isEmpty()) result.insert(QStringLiteral("qualityProfiles"), qualityProfiles);
+    if (!qualityProfileProperties.isEmpty()) {
+        result.insert(QStringLiteral("qualityProfileProperties"), qualityProfileProperties);
+    }
     return result;
 }
 
@@ -489,9 +611,36 @@ void Sims4SettingsWidget::setSettings(const QVariantMap& settings)
 {
     const QVariantMap graphics = settings.value(QStringLiteral("graphics")).toMap();
     const QVariantMap common = settings.value(QStringLiteral("common")).toMap();
+    const QVariantMap qualityProfiles = settings.value(QStringLiteral("qualityProfiles")).toMap();
+    const QVariantMap qualityProfileProperties =
+        settings.value(QStringLiteral("qualityProfileProperties")).toMap();
+
+    QMap<QString, QMap<QString, QString>> propertyValues;
+    for (auto profileIt = qualityProfileProperties.cbegin();
+         profileIt != qualityProfileProperties.cend(); ++profileIt) {
+        QMap<QString, QString> values;
+        const QVariantList entries = profileIt.value().toList();
+        for (const QVariant& rawEntry : entries) {
+            const QVariantMap entry = rawEntry.toMap();
+            values.insert(entry.value(QStringLiteral("id")).toString(),
+                          entry.value(QStringLiteral("value")).toString());
+        }
+        propertyValues.insert(profileIt.key(), values);
+    }
 
     for (const Control& control : m_controls) {
-        const QVariantMap group = control.group == QStringLiteral("graphics") ? graphics : common;
+        if (control.propertyEdit) {
+            const QSignalBlocker blocker(control.propertyEdit);
+            control.propertyEdit->clear();
+            const QString value = propertyValues.value(control.profile).value(control.propertyId);
+            if (!value.isEmpty()) control.propertyEdit->setText(value);
+            continue;
+        }
+
+        const QVariantMap group = control.group == QStringLiteral("qualityProfiles")
+            ? qualityProfiles.value(control.profile).toMap()
+            : (control.group == QStringLiteral("graphics") ? graphics : common);
+
         if (control.integerEdit) {
             const QSignalBlocker blocker(control.integerEdit);
             control.integerEdit->setText(control.initialValue);
