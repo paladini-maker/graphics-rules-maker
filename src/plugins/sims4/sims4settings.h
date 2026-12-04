@@ -27,9 +27,11 @@ private:
         QString group;
         QString profile;
         QString option;
+        QString propertyId;
         QString initialValue;
         QComboBox* combo = nullptr;
         QLineEdit* integerEdit = nullptr;
+        QLineEdit* propertyEdit = nullptr;
     };
 
     QList<Control> m_controls;
