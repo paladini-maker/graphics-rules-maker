@@ -16,5 +16,5 @@ graphicsrulesmaker_add_plugin(Sims4GameWriter
 install(TARGETS Sims4GameWriter
     RUNTIME DESTINATION ${GraphicsRulesMaker_INSTALL_PLUGIN_DIR}
     LIBRARY DESTINATION ${GraphicsRulesMaker_INSTALL_PLUGIN_DIR}
-    COMPONENT sims4
+    COMPONENT application
 )
