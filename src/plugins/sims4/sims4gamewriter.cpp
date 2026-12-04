@@ -39,6 +39,48 @@ QDir Sims4GameWriter::findGameDirectory() const
     if (!programFilesX86.isEmpty()) candidates << QDir(programFilesX86).filePath("EA Games/The Sims 4");
     if (!programW6432.isEmpty()) candidates << QDir(programW6432).filePath("EA Games/The Sims 4");
 
+    // Steam can be installed outside Program Files and can use multiple library
+    // drives. Resolve its registered roots and parse libraryfolders.vdf rather
+    // than assuming the game lives on C:.
+    QStringList steamRoots;
+    const QStringList steamRegistryKeys = {
+        QStringLiteral("HKEY_CURRENT_USER\\Software\\Valve\\Steam"),
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Valve\\Steam"),
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Valve\\Steam")
+    };
+    for (const QString& key : steamRegistryKeys) {
+        QSettings registry(key, QSettings::NativeFormat);
+        const QStringList values = {
+            registry.value(QStringLiteral("SteamPath")).toString(),
+            registry.value(QStringLiteral("InstallPath")).toString()
+        };
+        for (QString root : values) {
+            root = QDir::fromNativeSeparators(root.trimmed());
+            if (!root.isEmpty() && !steamRoots.contains(root)) steamRoots.append(root);
+        }
+    }
+
+    const QRegularExpression libraryPathRx(
+        QStringLiteral("\\\"path\\\"\\s*\\\"((?:\\\\\\\\.|[^\\\"])*)\\\""));
+    for (int i = 0; i < steamRoots.size(); ++i) {
+        const QString root = steamRoots.at(i);
+        const QString steamGame = QDir(root).filePath(QStringLiteral("steamapps/common/The Sims 4"));
+        if (!candidates.contains(steamGame)) candidates.append(steamGame);
+
+        QFile libraryFile(QDir(root).filePath(QStringLiteral("steamapps/libraryfolders.vdf")));
+        if (!libraryFile.open(QIODevice::ReadOnly)) continue;
+        const QString vdf = QString::fromUtf8(libraryFile.readAll());
+        auto match = libraryPathRx.globalMatch(vdf);
+        while (match.hasNext()) {
+            QString libraryPath = match.next().captured(1);
+            libraryPath.replace(QStringLiteral("\\\\"), QStringLiteral("\\"));
+            libraryPath = QDir::fromNativeSeparators(libraryPath);
+            if (!libraryPath.isEmpty() && !steamRoots.contains(libraryPath)) {
+                steamRoots.append(libraryPath);
+            }
+        }
+    }
+
     const QStringList registryKeys = {
         QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Maxis\\The Sims 4"),
         QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Maxis\\The Sims 4"),
