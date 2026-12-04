@@ -26,6 +26,10 @@ if(BUILD_TESTING)
         sgrutils.cpp
     )
     target_include_directories(Sims4SgrUtilsTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_definitions(Sims4SgrUtilsTests PRIVATE
+        SIMS4_GRAPHICSRULES_FIXTURE="${CMAKE_SOURCE_DIR}/GraphicsRules.sgr"
+        SIMS4_COMMONRULES_FIXTURE="${CMAKE_SOURCE_DIR}/Ts4CommonRules.sgr"
+    )
     if(WITH_QT5)
         target_link_libraries(Sims4SgrUtilsTests PRIVATE Qt5::Core)
     else()

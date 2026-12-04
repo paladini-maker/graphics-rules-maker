@@ -18,4 +18,4 @@ The TS4 writer is the only game plugin built by this fork.
 - No parsing or rewriting of `GraphicsCards.sgr`.
 - Existing EA SGR lines are retained byte-for-byte; selected overrides are appended.
 - Destination backups and multi-file rollback are handled by the shared writer.
-- Windows x64 Release compilation, CTest SGR regression tests, portable staging and artifact upload are checked in CI. A live Sims 4 session has not yet validated ConfigOverride behavior. GPU-specific profile auto-selection and broader import of quality enums remain future work.
+- Windows x64 Release compilation, CTest SGR regression tests against synthetic blocks and the exact root EA `GraphicsRules.sgr` / `Ts4CommonRules.sgr` fixtures, portable staging and artifact upload are checked in CI. A live Sims 4 session has not yet validated ConfigOverride behavior. GPU-specific profile auto-selection and broader import of quality enums remain future work.
