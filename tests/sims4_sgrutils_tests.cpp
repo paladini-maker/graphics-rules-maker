@@ -17,7 +17,8 @@ static QByteArray readFixture(const QString& path, const char* label, bool& ok)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        std::cerr << "FAILED: could not read " << label << " fixture: " << path << std::endl;
+        std::cerr << "FAILED: could not read " << label << " fixture: "
+                  << path.toLocal8Bit().constData() << std::endl;
         ok = false;
         return {};
     }
