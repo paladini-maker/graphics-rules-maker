@@ -175,7 +175,7 @@ int main(int argc, char** argv)
             "npccivicvoting=1\n"
             "ecofootprintgameplay=1\n"
             "buildecoeffects=1\n"
-            "lifestyeseffects=1\n"
+            "lifestyleseffects=1\n"
             "dustsystem=1\n"
             "creatureaging=1\n"
             "storyprogressioneffects=1\n"
@@ -360,22 +360,26 @@ int main(int argc, char** argv)
 
         const QMap<QString, int> enumConstants =
             Sims4OptionsIni::parseEnumConstants(graphicsRules, commonRules);
-        const QMap<QString, QString> sharedQualityValues =
+        const QMap<QString, QString> onOffValues =
             Sims4OptionsIni::numericValuesForSettings(
-                QStringList() << QStringLiteral("$Off")
-                              << QStringLiteral("$On")
-                              << QStringLiteral("$Low")
+                QStringList() << QStringLiteral("$Off") << QStringLiteral("$On"),
+                enumConstants);
+        ok &= expect(onOffValues.value(QStringLiteral("$Off")) == QStringLiteral("0") &&
+                     onOffValues.value(QStringLiteral("$On")) == QStringLiteral("1"),
+                     "Off/On must map to EA's binary seti values within their own option group");
+
+        const QMap<QString, QString> qualityValues =
+            Sims4OptionsIni::numericValuesForSettings(
+                QStringList() << QStringLiteral("$Low")
                               << QStringLiteral("$Medium")
                               << QStringLiteral("$High")
                               << QStringLiteral("$VeryHigh"),
                 enumConstants);
-        ok &= expect(sharedQualityValues.value(QStringLiteral("$Off")) == QStringLiteral("0") &&
-                     sharedQualityValues.value(QStringLiteral("$On")) == QStringLiteral("1") &&
-                     sharedQualityValues.value(QStringLiteral("$Low")) == QStringLiteral("1") &&
-                     sharedQualityValues.value(QStringLiteral("$Medium")) == QStringLiteral("2") &&
-                     sharedQualityValues.value(QStringLiteral("$High")) == QStringLiteral("3") &&
-                     sharedQualityValues.value(QStringLiteral("$VeryHigh")) == QStringLiteral("4"),
-                     "Off/On and Low/Medium/High/VeryHigh values must map to EA seti constants");
+        ok &= expect(qualityValues.value(QStringLiteral("$Low")) == QStringLiteral("1") &&
+                     qualityValues.value(QStringLiteral("$Medium")) == QStringLiteral("2") &&
+                     qualityValues.value(QStringLiteral("$High")) == QStringLiteral("3") &&
+                     qualityValues.value(QStringLiteral("$VeryHigh")) == QStringLiteral("4"),
+                     "Low/Medium/High/VeryHigh must map to EA's quality seti values within their own option group");
 
         const QMap<QString, QString> visualQualityNumbers =
             Sims4OptionsIni::numericValuesForSettings(
