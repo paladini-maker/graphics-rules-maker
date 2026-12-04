@@ -20,7 +20,7 @@ The three files remain immutable reference inputs. The application reads the ins
 
 ## File deployment
 
-The deployment target is `Documents/Electronic Arts/The Sims 4/ConfigOverride`. The writer stages:
+The deployment target is `<Sims 4 user-data folder>/ConfigOverride`. The writer discovers the existing localized user-data directory from `Options.ini` and its Sims4 `Config.log` marker (or `GameVersion.txt` with a Sims 4 folder name), prefers a directory with an existing `ConfigOverride`, and falls back to `Documents/Electronic Arts/The Sims 4` only for a fresh user profile. The writer stages:
 - `GraphicsRules.sgr`
 - `Ts4CommonRules.sgr`
 

@@ -29,7 +29,6 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSaveFile>
-#include <QtCore/QStandardPaths>
 #include <QtCore/QMap>
 #include <QtCore/QFile>
 #include <QAction>
@@ -533,9 +532,9 @@ void MainWindow::importOptionsIni()
     if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
         m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
 
-    QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
-    const QString defaultPath = QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/Options.ini"));
+    const QDir userDataDirectory =
+        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath()).dir();
+    const QString defaultPath = userDataDirectory.filePath(QStringLiteral("Options.ini"));
     const QString path = QFileDialog::getOpenFileName(this, tr("Import The Sims 4 Options.ini"), defaultPath,
         tr("Options.ini (Options.ini);;INI files (*.ini);;All files (*.*)"));
     if (path.isEmpty()) return;
@@ -617,9 +616,10 @@ void MainWindow::saveProfile()
 {
     if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
         m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
-    QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
-    const QString directory = QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/Graphics Rules Maker/Profiles"));
+    const QDir userDataDirectory =
+        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath()).dir();
+    const QString directory = userDataDirectory.filePath(
+        QStringLiteral("Graphics Rules Maker/Profiles"));
     if (!QDir().mkpath(directory)) {
         QMessageBox::critical(this, tr("Save profile"), tr("The profile directory could not be created."));
         return;
@@ -647,9 +647,10 @@ void MainWindow::loadProfile()
 {
     if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
         m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
-    QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
-    const QString directory = QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/Graphics Rules Maker/Profiles"));
+    const QDir userDataDirectory =
+        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath()).dir();
+    const QString directory = userDataDirectory.filePath(
+        QStringLiteral("Graphics Rules Maker/Profiles"));
     const QString path = QFileDialog::getOpenFileName(this, tr("Load graphics profile"), directory, tr("Graphics profiles (*.json)"));
     if (path.isEmpty()) return;
 

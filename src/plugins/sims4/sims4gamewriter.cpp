@@ -1,6 +1,7 @@
 #include "sims4gamewriter.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
@@ -129,7 +130,58 @@ QDir Sims4GameWriter::deploymentDirectory(const QDir& gameDirectory) const
     Q_UNUSED(gameDirectory);
     QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
-    return QDir(QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/ConfigOverride")));
+
+    const QDir electronicArts(QDir(documents).filePath(QStringLiteral("Electronic Arts")));
+    QString selectedUserDataPath;
+    bool selectedHasConfigOverride = false;
+    QDateTime selectedOptionsModified;
+
+    // The user-data folder name is localized by the game/region (for example,
+    // "The Sims 4" or "Los Sims 4"). Find the existing TS4 folder by its files
+    // instead of creating a parallel English-named directory.
+    if (electronicArts.exists()) {
+        const QStringList folders = electronicArts.entryList(
+            QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        for (const QString& folderName : folders) {
+            const QDir candidate(electronicArts.filePath(folderName));
+            const QFileInfo optionsFile(candidate.filePath(QStringLiteral("Options.ini")));
+            if (!optionsFile.isFile()) continue;
+
+            bool confirmedSims4 = false;
+            QFile configLog(candidate.filePath(QStringLiteral("Config.log")));
+            if (configLog.open(QIODevice::ReadOnly)) {
+                const QByteArray header = configLog.read(2048);
+                confirmedSims4 = header.contains("Name:") &&
+                    (header.contains("Sims4") || header.contains("The Sims 4"));
+            }
+
+            const QString normalizedName = folderName.toLower();
+            const bool knownSims4FolderName =
+                normalizedName.contains(QStringLiteral("sims 4")) ||
+                normalizedName.contains(QStringLiteral("sims4"));
+            if (!confirmedSims4 && !knownSims4FolderName) continue;
+
+            const QDir existingOverride(candidate.filePath(QStringLiteral("ConfigOverride")));
+            const bool hasConfigOverride = existingOverride.exists();
+            const QDateTime optionsModified = optionsFile.lastModified();
+
+            if (selectedUserDataPath.isEmpty() ||
+                (hasConfigOverride && !selectedHasConfigOverride) ||
+                (hasConfigOverride == selectedHasConfigOverride &&
+                 optionsModified > selectedOptionsModified)) {
+                selectedUserDataPath = candidate.absolutePath();
+                selectedHasConfigOverride = hasConfigOverride;
+                selectedOptionsModified = optionsModified;
+            }
+        }
+    }
+
+    if (selectedUserDataPath.isEmpty()) {
+        // Fresh installs may not have an Options.ini or Config.log yet.
+        selectedUserDataPath = QDir(documents).filePath(
+            QStringLiteral("Electronic Arts/The Sims 4"));
+    }
+    return QDir(QDir(selectedUserDataPath).filePath(QStringLiteral("ConfigOverride")));
 }
 
 QByteArray Sims4GameWriter::readGameFile(const QString& name) const

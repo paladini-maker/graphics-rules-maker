@@ -8,7 +8,7 @@ The TS4 writer is the only game plugin built by this fork.
 - Loads `GraphicsRules.sgr` and `Ts4CommonRules.sgr` from the selected installation's `Game/Bin`.
 - Builds 30 discrete graphics selectors and numeric controls for `UiScale`, `ResolutionWidth`, `ResolutionHeight`, `ResolutionRefresh`, and `FrameRateLimit` from installed EA `option` / `setting` / `integer` declarations. The `EA / game default (unchanged)` sentinel or a blank integer field emits no override.
 - Validates discrete tokens and numeric values against the matching EA option block type before appending `setOption` overrides.
-- Deploys `GraphicsRules.sgr` and `Ts4CommonRules.sgr` to the user's `ConfigOverride` folder.
+- Deploys `GraphicsRules.sgr` and `Ts4CommonRules.sgr` to the existing Sims 4 user-data folder's `ConfigOverride`. It detects the localized folder from `Options.ini` plus the `Config.log` Sims4 marker (or `GameVersion.txt` and a Sims 4 folder name), preferring an existing ConfigOverride and the most recently changed Options.ini. Fresh profiles fall back to `Documents/Electronic Arts/The Sims 4`.
 - Declares the video-card database unsupported so the host does not parse, preview, back up or write `GraphicsCards.sgr`.
 - Provides JSON graphics profiles, a conservative `Options.ini` importer for fields with explicit EA SGR mappings, and up to 100 undo/redo steps for user edits.
 
