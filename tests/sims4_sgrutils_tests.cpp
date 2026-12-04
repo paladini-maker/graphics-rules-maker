@@ -292,6 +292,21 @@ int main(int argc, char** argv)
                          .contains(QStringLiteral("Quality")),
                      "conflicting seti definitions must not be used for numeric import");
 
+        const QByteArray conditionalGraphics =
+            "if ($GPUVendor == 10de)\n"
+            "    seti High 3\n"
+            "endif\n"
+            "option Quality\n"
+            "    setting $Low\n"
+            "    setting $High\n"
+            "end\n";
+        const QVariantMap conditionalImport = Sims4OptionsIni::importSettings(
+            QByteArray("[options]\nquality=3\n"),
+            conditionalGraphics, QByteArray());
+        ok &= expect(!conditionalImport.value(QStringLiteral("graphics")).toMap()
+                         .contains(QStringLiteral("Quality")),
+                     "hardware-conditional seti declarations must not be used as global enum mappings");
+
         const QMap<QString, int> enumConstants =
             Sims4OptionsIni::parseEnumConstants(graphicsRules, commonRules);
         const QMap<QString, QString> visualQualityNumbers =

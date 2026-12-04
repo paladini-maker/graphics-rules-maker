@@ -75,21 +75,35 @@ inline QMap<QString, int> parseEnumConstants(const QByteArray& graphicsRules,
 
     for (const QByteArray& source : sources) {
         const QStringList lines = QString::fromUtf8(source).split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+        int conditionalDepth = 0;
         for (QString line : lines) {
             if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
-            const auto match = setiRx.match(line);
-            if (!match.hasMatch()) continue;
+            const QString trimmed = line.trimmed();
 
-            const QString name = match.captured(1);
-            bool converted = false;
-            const int value = match.captured(2).toInt(&converted, 10);
-            if (!converted) continue;
+            // Only global declarations define a stable Options.ini enum mapping.
+            // Hardware-conditional seti assignments are deliberately ignored.
+            if (conditionalDepth == 0) {
+                const auto match = setiRx.match(line);
+                if (match.hasMatch()) {
+                    const QString name = match.captured(1);
+                    bool converted = false;
+                    const int value = match.captured(2).toInt(&converted, 10);
+                    if (converted) {
+                        if (constants.contains(name) && constants.value(name) != value) {
+                            ambiguous.insert(name);
+                            constants.remove(name);
+                        } else if (!ambiguous.contains(name)) {
+                            constants.insert(name, value);
+                        }
+                    }
+                }
+            }
 
-            if (constants.contains(name) && constants.value(name) != value) {
-                ambiguous.insert(name);
-                constants.remove(name);
-            } else if (!ambiguous.contains(name)) {
-                constants.insert(name, value);
+            if (trimmed.startsWith(QStringLiteral("if ")) ||
+                trimmed.startsWith(QStringLiteral("if("))) {
+                ++conditionalDepth;
+            } else if (trimmed == QStringLiteral("endif") && conditionalDepth > 0) {
+                --conditionalDepth;
             }
         }
     }
