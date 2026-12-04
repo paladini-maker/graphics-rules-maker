@@ -1,8 +1,8 @@
 Graphics Rules Maker — The Sims 4 Edition
 
-This fork is dedicated to The Sims 4. The build compiles only the Sims4GameWriter plugin.
+This fork is dedicated to The Sims 4. The build compiles only the Sims4GameWriter plugin. Windows CI builds the x64 Release app, stages a portable directory, and publishes it as a short-lived workflow artifact.
 
-The application reads the installed EA files from Game/Bin:
+The application auto-detects standard EA App/Steam installs, Steam registry locations and additional Steam libraries listed in `libraryfolders.vdf`; you can also select the installation folder manually. It reads these installed EA files from `Game/Bin`:
 - GraphicsRules.sgr
 - GraphicsCards.sgr (read-only; never parsed and rewritten by this application)
 - Ts4CommonRules.sgr
@@ -15,6 +15,6 @@ Build requirements:
 - CMake 3.24+
 - C++17
 - Qt 6.2+ (or Qt 5.15 using -DWITH_QT5=ON)
-- ImageMagick for the existing Windows bundle/icon steps
+- ImageMagick 6 (`convert`) or ImageMagick 7 (`magick`) for Windows bundle/icon steps
 
 This is an early TS4-only development fork. A Windows/Qt build and in-game validation are still required before release.

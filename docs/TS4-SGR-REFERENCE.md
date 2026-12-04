@@ -30,4 +30,4 @@ The companion file is copied even when no common rules were changed because the 
 
 The editor exposes the 30 discrete graphics options, four integer controls from `GraphicsRules.sgr` (`UiScale`, `ResolutionWidth`, `ResolutionHeight`, `ResolutionRefresh`), and the integer `FrameRateLimit` plus five display/engine selectors from `Ts4CommonRules.sgr`. Integer fields are written only when the user changes their value; blank fields preserve EA's current/default and conditional logic. Other `Ts4CommonRules.sgr` options include audio, gameplay, telemetry, online, and pack-specific settings and are intentionally excluded from this graphics-focused editor.
 
-The counts are lexical inventory, not runtime or graphics-engine validation.
+The counts are lexical inventory, not runtime or graphics-engine validation. Integer values are constrained to non-negative 32-bit values in the current UI; the writer independently rejects values that do not match an EA integer option declaration.
