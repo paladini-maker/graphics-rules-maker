@@ -25,6 +25,16 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QSettings>
 #include <QtCore/QDebug>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QSaveFile>
+#include <QtCore/QStandardPaths>
+#include <QtCore/QMap>
+#include <QtCore/QFile>
+#include <QAction>
+#include <QtWidgets/QMenu>
+#include <limits>
 #include <QtCore/QTemporaryDir>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QMessageBox>
@@ -55,8 +65,22 @@ MainWindow::MainWindow(DeviceModel* model, GameWriterFactory *gamePlugins, Graph
     , m_currentGameSettingsWidget(nullptr)
     , m_graphicsRulesWriter(graphicsRulesWriter)
     , m_initializing(true)
+    , m_undoAction(nullptr)
+    , m_redoAction(nullptr)
 {
     ui->setupUi(this);
+
+    QMenu* sims4Menu = ui->menubar->addMenu(tr("&The Sims 4"));
+    m_undoAction = sims4Menu->addAction(tr("Undo graphics change"));
+    m_redoAction = sims4Menu->addAction(tr("Redo graphics change"));
+    sims4Menu->addSeparator();
+    sims4Menu->addAction(tr("Import current Options.ini..."), this, &MainWindow::importOptionsIni);
+    sims4Menu->addSeparator();
+    sims4Menu->addAction(tr("Save graphics profile..."), this, &MainWindow::saveProfile);
+    sims4Menu->addAction(tr("Load graphics profile..."), this, &MainWindow::loadProfile);
+    connect(m_undoAction, &QAction::triggered, this, &MainWindow::undoSettings);
+    connect(m_redoAction, &QAction::triggered, this, &MainWindow::redoSettings);
+    updateHistoryActions();
 
     connect(ui->deviceSelect, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::selectCard);
     connect(ui->mainTabs, &QTabWidget::currentChanged, this, &MainWindow::tabOpen);
@@ -285,6 +309,12 @@ void MainWindow::loadWidget()
     }
 
     m_currentGameSettingsWidget = m_graphicsRulesWriter->plugin()->settingsWidget(m_model, m_graphicsRulesWriter->videoCardDatabase(), ui->settingsBox);
+    connect(m_currentGameSettingsWidget, &AbstractSettingsWidget::settingsChanged,
+            this, &MainWindow::recordSettingsChange);
+    m_lastSettings = m_currentGameSettingsWidget->settings();
+    m_undoStack.clear();
+    m_redoStack.clear();
+    updateHistoryActions();
     loadWidgetSettings();
     ui->settingsBox->layout()->addWidget(m_currentGameSettingsWidget);
 }
@@ -424,6 +454,8 @@ void MainWindow::loadWidgetSettings()
     }
 
     m_currentGameSettingsWidget->setSettings(m_graphicsRulesWriter->currentSettings());
+    m_lastSettings = m_currentGameSettingsWidget->settings();
+    updateHistoryActions();
 }
 
 void MainWindow::saveWidgetSettings() const
@@ -433,6 +465,214 @@ void MainWindow::saveWidgetSettings() const
     }
 
     m_graphicsRulesWriter->saveSettings(m_currentGameSettingsWidget->settings());
+}
+
+void MainWindow::updateHistoryActions()
+{
+    if (m_undoAction) m_undoAction->setEnabled(!m_undoStack.isEmpty());
+    if (m_redoAction) m_redoAction->setEnabled(!m_redoStack.isEmpty());
+}
+
+void MainWindow::recordSettingsChange()
+{
+    if (!m_currentGameSettingsWidget) return;
+    const QVariantMap current = m_currentGameSettingsWidget->settings();
+    if (current == m_lastSettings) return;
+    m_undoStack.append(m_lastSettings);
+    if (m_undoStack.size() > 100) m_undoStack.removeFirst();
+    m_redoStack.clear();
+    m_lastSettings = current;
+    updateHistoryActions();
+}
+
+void MainWindow::applySettingsSnapshot(const QVariantMap& settings)
+{
+    if (!m_currentGameSettingsWidget) return;
+    m_currentGameSettingsWidget->setSettings(settings);
+    const QVariantMap applied = m_currentGameSettingsWidget->settings();
+    m_graphicsRulesWriter->saveSettings(applied);
+    m_lastSettings = applied;
+    updateHistoryActions();
+}
+
+void MainWindow::applySettingsWithHistory(const QVariantMap& settings)
+{
+    if (!m_currentGameSettingsWidget) return;
+    const QVariantMap previous = m_currentGameSettingsWidget->settings();
+    m_currentGameSettingsWidget->setSettings(settings);
+    const QVariantMap applied = m_currentGameSettingsWidget->settings();
+    if (applied == previous) return;
+    m_undoStack.append(previous);
+    if (m_undoStack.size() > 100) m_undoStack.removeFirst();
+    m_redoStack.clear();
+    m_graphicsRulesWriter->saveSettings(applied);
+    m_lastSettings = applied;
+    updateHistoryActions();
+}
+
+void MainWindow::undoSettings()
+{
+    if (!m_currentGameSettingsWidget || m_undoStack.isEmpty()) return;
+    const QVariantMap current = m_currentGameSettingsWidget->settings();
+    const QVariantMap target = m_undoStack.takeLast();
+    m_redoStack.append(current);
+    applySettingsSnapshot(target);
+}
+
+void MainWindow::redoSettings()
+{
+    if (!m_currentGameSettingsWidget || m_redoStack.isEmpty()) return;
+    const QVariantMap current = m_currentGameSettingsWidget->settings();
+    const QVariantMap target = m_redoStack.takeLast();
+    m_undoStack.append(current);
+    applySettingsSnapshot(target);
+}
+
+void MainWindow::importOptionsIni()
+{
+    if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
+        m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
+
+    QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
+    const QString defaultPath = QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/Options.ini"));
+    const QString path = QFileDialog::getOpenFileName(this, tr("Import The Sims 4 Options.ini"), defaultPath,
+        tr("Options.ini (Options.ini);;INI files (*.ini);;All files (*.*)"));
+    if (path.isEmpty()) return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QMessageBox::critical(this, tr("Import Options.ini"), tr("The selected Options.ini file could not be read."));
+        return;
+    }
+
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    const QRegularExpression entryRx(QStringLiteral("^\\s*([A-Za-z0-9_]+)\\s*=\\s*([^\\s;#]+)"));
+    QMap<QString, QString> entries;
+    bool inOptions = false;
+    for (const QString& rawLine : lines) {
+        const QString line = rawLine.trimmed();
+        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+            inOptions = line.compare(QStringLiteral("[options]"), Qt::CaseInsensitive) == 0;
+            continue;
+        }
+        if (!inOptions || line.startsWith(QLatin1Char(';')) || line.startsWith(QLatin1Char('#'))) continue;
+        const auto match = entryRx.match(line);
+        if (match.hasMatch()) entries.insert(match.captured(1).toLower(), match.captured(2));
+    }
+
+    QVariantMap graphics;
+    QVariantMap common;
+    const auto importInteger = [&entries](const QString& key, QVariantMap& group, const QString& option) {
+        if (!entries.contains(key)) return;
+        bool converted = false;
+        const qlonglong value = entries.value(key).toLongLong(&converted, 10);
+        if (converted && value >= 0 && value <= std::numeric_limits<int>::max()) {
+            group.insert(option, QString::number(value));
+        }
+    };
+    importInteger(QStringLiteral("uiscale"), graphics, QStringLiteral("UiScale"));
+    importInteger(QStringLiteral("resolutionwidth"), graphics, QStringLiteral("ResolutionWidth"));
+    importInteger(QStringLiteral("resolutionheight"), graphics, QStringLiteral("ResolutionHeight"));
+    importInteger(QStringLiteral("resolutionrefresh"), graphics, QStringLiteral("ResolutionRefresh"));
+    importInteger(QStringLiteral("frameratelimit"), common, QStringLiteral("FrameRateLimit"));
+
+    const QPair<QString, QString> booleanMappings[] = {
+        {QStringLiteral("verticalsync"), QStringLiteral("VerticalSync")},
+        {QStringLiteral("windowedfullscreen"), QStringLiteral("WindowedFullScreen")},
+        {QStringLiteral("disablescreensaverinfullscreenmode"), QStringLiteral("DisableScreensaverInFullscreenMode")},
+        {QStringLiteral("terrainslopescaling"), QStringLiteral("TerrainSlopeScaling")},
+        {QStringLiteral("forcedx9"), QStringLiteral("ForceDX9")}
+    };
+    for (const auto& mapping : booleanMappings) {
+        if (!entries.contains(mapping.first)) continue;
+        const QString value = entries.value(mapping.first);
+        if (value == QStringLiteral("0")) common.insert(mapping.second, QStringLiteral("$Off"));
+        else if (value == QStringLiteral("1")) common.insert(mapping.second, QStringLiteral("$On"));
+    }
+
+    QVariantMap imported;
+    if (!graphics.isEmpty()) imported.insert(QStringLiteral("graphics"), graphics);
+    if (!common.isEmpty()) imported.insert(QStringLiteral("common"), common);
+    if (imported.isEmpty()) {
+        QMessageBox::information(this, tr("Import Options.ini"),
+            tr("No compatible graphics settings were found. The importer supports display dimensions, UI scale, frame-rate limit, and selected on/off options."));
+        return;
+    }
+
+    QVariantMap merged = m_currentGameSettingsWidget->settings();
+    for (auto groupIt = imported.cbegin(); groupIt != imported.cend(); ++groupIt) {
+        QVariantMap target = merged.value(groupIt.key()).toMap();
+        const QVariantMap sourceGroup = groupIt.value().toMap();
+        for (auto it = sourceGroup.cbegin(); it != sourceGroup.cend(); ++it) target.insert(it.key(), it.value());
+        merged.insert(groupIt.key(), target);
+    }
+    const int count = graphics.size() + common.size();
+    applySettingsWithHistory(merged);
+    QMessageBox::information(this, tr("Import Options.ini"),
+        tr("Imported %1 compatible graphics/display values. Other Options.ini fields were left unchanged because their enum mapping is not verified against the installed EA SGR declarations.").arg(count));
+}
+
+void MainWindow::saveProfile()
+{
+    if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
+        m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
+    QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
+    const QString directory = QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/Graphics Rules Maker/Profiles"));
+    if (!QDir().mkpath(directory)) {
+        QMessageBox::critical(this, tr("Save profile"), tr("The profile directory could not be created."));
+        return;
+    }
+    QString path = QFileDialog::getSaveFileName(this, tr("Save graphics profile"),
+        QDir(directory).filePath(QStringLiteral("My graphics profile.json")), tr("Graphics profiles (*.json)"));
+    if (path.isEmpty()) return;
+    if (!path.endsWith(QStringLiteral(".json"), Qt::CaseInsensitive)) path += QStringLiteral(".json");
+
+    QJsonObject root;
+    root.insert(QStringLiteral("format"), QStringLiteral("GraphicsRulesMaker.Sims4Profile"));
+    root.insert(QStringLiteral("schemaVersion"), 1);
+    root.insert(QStringLiteral("gamePath"), m_graphicsRulesWriter->gamePath().absolutePath());
+    root.insert(QStringLiteral("settings"), QJsonObject::fromVariantMap(m_currentGameSettingsWidget->settings()));
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly) ||
+        output.write(QJsonDocument(root).toJson(QJsonDocument::Indented)) < 0 || !output.commit()) {
+        QMessageBox::critical(this, tr("Save profile"), tr("The graphics profile could not be saved."));
+        return;
+    }
+    QMessageBox::information(this, tr("Save profile"), tr("Graphics profile saved."));
+}
+
+void MainWindow::loadProfile()
+{
+    if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
+        m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
+    QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (documents.isEmpty()) documents = QDir::home().filePath(QStringLiteral("Documents"));
+    const QString directory = QDir(documents).filePath(QStringLiteral("Electronic Arts/The Sims 4/Graphics Rules Maker/Profiles"));
+    const QString path = QFileDialog::getOpenFileName(this, tr("Load graphics profile"), directory, tr("Graphics profiles (*.json)"));
+    if (path.isEmpty()) return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        QMessageBox::critical(this, tr("Load profile"), tr("The selected profile could not be read."));
+        return;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        QMessageBox::critical(this, tr("Load profile"), tr("The selected file is not valid profile JSON."));
+        return;
+    }
+    const QJsonObject root = document.object();
+    if (root.value(QStringLiteral("format")).toString() != QStringLiteral("GraphicsRulesMaker.Sims4Profile") ||
+        root.value(QStringLiteral("schemaVersion")).toInt() != 1 ||
+        !root.value(QStringLiteral("settings")).isObject()) {
+        QMessageBox::critical(this, tr("Load profile"), tr("The profile format or schema version is not supported."));
+        return;
+    }
+    applySettingsWithHistory(root.value(QStringLiteral("settings")).toObject().toVariantMap());
+    QMessageBox::information(this, tr("Load profile"), tr("Graphics profile loaded. Review the preview and use Save All to deploy it."));
 }
 
 void MainWindow::save()

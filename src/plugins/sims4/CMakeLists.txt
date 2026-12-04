@@ -22,7 +22,7 @@ install(TARGETS Sims4GameWriter
 
 if(BUILD_TESTING)
     add_executable(Sims4SgrUtilsTests
-        ../../tests/sims4_sgrutils_tests.cpp
+        ../../../tests/sims4_sgrutils_tests.cpp
         sgrutils.cpp
     )
     target_include_directories(Sims4SgrUtilsTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
