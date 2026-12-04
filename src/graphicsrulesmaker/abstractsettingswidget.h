@@ -44,6 +44,10 @@ public:
      * Apply previously saved settings to the widget.
      */
     virtual void setSettings(const QVariantMap& settings) = 0;
+
+signals:
+    // Emitted for direct user interaction; programmatic setSettings calls are silent.
+    void settingsChanged();
 };
 
 #endif // ABSTRACTSETTINGSWIDGET_H

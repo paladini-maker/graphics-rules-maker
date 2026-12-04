@@ -38,8 +38,8 @@
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    app.setApplicationName("GraphicsRulesMaker");
-    app.setApplicationDisplayName("Graphics Rules Maker");
+    app.setApplicationName("GraphicsRulesMakerTS4");
+    app.setApplicationDisplayName("Graphics Rules Maker — The Sims 4");
     app.setApplicationVersion(GRAPHICSRULESMAKER_VERSION);
     app.setOrganizationName("SimsNetwork");
     app.setOrganizationDomain("simsnetwork.com");

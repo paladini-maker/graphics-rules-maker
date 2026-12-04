@@ -1,6 +1,10 @@
 #include "graphicsruleswriter.h"
 
 #include <QtDebug>
+#include <QBuffer>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QSettings>
 
 #include "gamewriterfactory.h"
@@ -29,6 +33,7 @@ bool GraphicsRulesWriter::loadPlugin(const QString& gameId)
     auto result = m_factory->plugin(gameId);
     if (result != nullptr) {
         m_plugin = result;
+        m_plugin->setGameDirectory(m_gamePath);
         loadSettings();
         emit pluginLoaded(gameId);
         return true;
@@ -53,7 +58,10 @@ void GraphicsRulesWriter::setGamePath(const QDir& path)
         m_gamePath = path;
 
         if (m_plugin) {
-            m_cardDatabase->loadFrom(m_plugin->databaseFileName(m_gamePath).filePath());
+            m_plugin->setGameDirectory(m_gamePath);
+            if (m_plugin->supportsVideoCardDatabase()) {
+                m_cardDatabase->loadFrom(m_plugin->databaseFileName(m_gamePath).filePath());
+            }
         }
 
         emit gamePathChanged(m_gamePath);
@@ -152,92 +160,143 @@ void GraphicsRulesWriter::recursiveSaveSettings(const QVariantMap& map, QSetting
 }
 bool GraphicsRulesWriter::createBackups()
 {
-    const QDir graphicsRulesDestination = m_plugin->rulesFileName(gamePath()).dir();
-    const QDir videoCardsDestination = m_plugin->databaseFileName(gamePath()).dir();
-
-    return backupTo(graphicsRulesDestination, videoCardsDestination);
+    if (!m_plugin) return false;
+    return backupTo(m_plugin->deploymentDirectory(m_gamePath));
 }
 
 bool GraphicsRulesWriter::createBackupsAt(const QDir& destination)
 {
-    return backupTo(destination, destination);
+    if (!m_plugin) return false;
+    return backupTo(destination);
 }
 
-bool GraphicsRulesWriter::backupTo(const QDir& graphicsRulesDestinationDir, const QDir& videoCardsDestinationDir)
+bool GraphicsRulesWriter::backupTo(const QDir& destinationDirectory)
 {
-    const QString bakSuffix(".bak");
+    if (!m_plugin) return false;
+    if (!destinationDirectory.exists() && !QDir().mkpath(destinationDirectory.absolutePath())) return false;
 
-    // Either copy existing (in the source directory) back-up files, or create one of the original file
-    const QFileInfo graphicsRulesFile(m_plugin->rulesFileName(m_gamePath));
-    const QFileInfo graphicsRulesBackup = QFileInfo(graphicsRulesFile.absoluteFilePath() + bakSuffix);
-    const QFileInfo graphicsRulesDestination = QFileInfo(graphicsRulesDestinationDir.absoluteFilePath(graphicsRulesBackup.fileName()));
+    const auto backupOne = [](const QString& sourcePath, const QString& destinationPath) {
+        const QString backupPath = destinationPath + QStringLiteral(".bak");
+        if (QFileInfo::exists(backupPath)) return true;
+        const QString source = QFileInfo::exists(destinationPath) ? destinationPath : sourcePath;
+        if (!QFileInfo::exists(source)) return false;
+        return QFile::copy(source, backupPath);
+    };
 
-    const QFileInfo videoCardsFile = m_plugin->databaseFileName(m_gamePath);
-    const QFileInfo videoCardsBackup = QFileInfo(videoCardsFile.absoluteFilePath() + bakSuffix);
-    const QFileInfo videoCardsDestination = QFileInfo(videoCardsDestinationDir.absoluteFilePath(videoCardsBackup.fileName()));
+    const QFileInfo rulesSource = m_plugin->rulesFileName(m_gamePath);
+    const QString rulesTarget = destinationDirectory.absoluteFilePath(m_plugin->rulesFileName());
+    bool ok = backupOne(rulesSource.absoluteFilePath(), rulesTarget);
 
-    // Copy existing back-up files if they exist; the original Graphics Rules file otherwise
-    const auto graphicsRulesSource = (graphicsRulesBackup.exists()) ? graphicsRulesBackup : graphicsRulesFile;
-    const auto videoCardsSource = (videoCardsBackup.exists()) ? videoCardsBackup : videoCardsFile;
-
-    // Create backups if they don't exist yet (we won't overwrite files).
-    // Note: QFile::copy() will not overwrite files, but it does return false
-    //       if the file exists. Hence we check ourselves.
-    bool backupOk = true;
-    if (!graphicsRulesDestination.exists()) {
-        // graphicsRulesSource != graphicsRulesDestination here (because the source exists)
-        qDebug() << "- Creating Graphics Rules backup to" << graphicsRulesDestination.absoluteFilePath();
-        backupOk = backupOk && QFile::copy(graphicsRulesSource.absoluteFilePath(), graphicsRulesDestination.absoluteFilePath());
-    }
-    if (!videoCardsDestination.exists()) {
-        // videoCardsSource != videoCardsDestination here (because the source exists)
-        qDebug() << "- Creating Video Cards backup to" << videoCardsDestination.absoluteFilePath();
-        backupOk = backupOk && QFile::copy(videoCardsSource.absoluteFilePath(), videoCardsDestination.absoluteFilePath());
+    if (m_plugin->supportsVideoCardDatabase()) {
+        const QFileInfo cardsSource = m_plugin->databaseFileName(m_gamePath);
+        const QString cardsTarget = destinationDirectory.absoluteFilePath(m_plugin->databaseFileName());
+        ok = backupOne(cardsSource.absoluteFilePath(), cardsTarget) && ok;
     }
 
-    qDebug() << "- Backups in place:" << (backupOk ? "Yes" : "No");
+    const QDir sourceRulesDirectory = rulesSource.dir();
+    for (const QString& companion : m_plugin->companionFileNames()) {
+        const QString sourcePath = sourceRulesDirectory.absoluteFilePath(companion);
+        const QString targetPath = destinationDirectory.absoluteFilePath(companion);
+        ok = backupOne(sourcePath, targetPath) && ok;
+    }
 
-    return backupOk;
+    qDebug() << "- Backups in" << destinationDirectory.absolutePath() << (ok ? "ready" : "incomplete");
+    return ok;
 }
 
 bool GraphicsRulesWriter::writeFiles(const QVariantMap& settings)
 {
-    const QDir graphicsRulesDestination = m_plugin->rulesFileName(gamePath()).dir();
-    const QDir videoCardsDestination = m_plugin->databaseFileName(gamePath()).dir();
-
+    if (!m_plugin) return false;
+    const QDir destination = m_plugin->deploymentDirectory(gamePath());
+    if (!destination.exists() && !QDir().mkpath(destination.absolutePath())) return false;
     saveSettings(settings);
-
-    return writeFilesTo(graphicsRulesDestination, videoCardsDestination, settings);
+    return writeFilesTo(destination, destination, settings);
 }
 
 bool GraphicsRulesWriter::writeFiles(const QDir& destination, const QVariantMap& settings)
 {
+    if (!destination.exists() && !QDir().mkpath(destination.absolutePath())) return false;
     return writeFilesTo(destination, destination, settings);
 }
 
 bool GraphicsRulesWriter::writeFilesTo(const QDir& graphicsRulesDestinationDir, const QDir& videoCardsDestinationDir, const QVariantMap& settings)
 {
-    const auto graphicsRulesDestination = QFileInfo(graphicsRulesDestinationDir.absoluteFilePath(m_plugin->rulesFileName()));
-    const auto videoCardsDestination = QFileInfo(videoCardsDestinationDir.absoluteFilePath(m_plugin->databaseFileName()));
+    if (!m_plugin) return false;
 
-    qDebug() << "- Open Graphics Rules file" << graphicsRulesDestination.absoluteFilePath();
-    QFile graphicsRulesOut(graphicsRulesDestination.absoluteFilePath());
-    if (!graphicsRulesOut.open(QIODevice::Truncate | QIODevice::WriteOnly | QIODevice::Text)) {
+    const auto writeAtomically = [](const QString& path, const QByteArray& bytes) {
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly)) return false;
+        if (file.write(bytes) != bytes.size()) {
+            file.cancelWriting();
+            return false;
+        }
+        return file.commit();
+    };
+
+    if (!graphicsRulesDestinationDir.exists() && !QDir().mkpath(graphicsRulesDestinationDir.absolutePath())) return false;
+
+    QByteArray rulesBytes;
+    QBuffer rulesBuffer(&rulesBytes);
+    if (!rulesBuffer.open(QIODevice::WriteOnly)) return false;
+    m_plugin->write(settings, &rulesBuffer);
+    rulesBuffer.close();
+    if (rulesBytes.isEmpty()) {
+        qWarning() << "Plugin produced an empty Graphics Rules file; refusing to write.";
         return false;
     }
 
-    qDebug() << "- Call plugin to write contents";
-    m_plugin->write(settings, &graphicsRulesOut);
-    graphicsRulesOut.close();
+    const QMap<QString, QByteArray> companions = m_plugin->companionFiles(settings);
+    for (const QString& requiredName : m_plugin->companionFileNames()) {
+        if (!companions.contains(requiredName) || companions.value(requiredName).isEmpty()) {
+            qWarning() << "Required companion SGR missing or empty:" << requiredName;
+            return false;
+        }
+    }
 
-    qDebug() << "- Open Video Cards file" << videoCardsDestination.absoluteFilePath();
-    QFile videoCardsOut(videoCardsDestination.absoluteFilePath());
-    if (!videoCardsOut.open(QIODevice::Truncate | QIODevice::WriteOnly | QIODevice::Text)) {
+    QMap<QString, QByteArray> outputs;
+    outputs.insert(graphicsRulesDestinationDir.absoluteFilePath(m_plugin->rulesFileName()), rulesBytes);
+    for (auto it = companions.cbegin(); it != companions.cend(); ++it) {
+        outputs.insert(graphicsRulesDestinationDir.absoluteFilePath(it.key()), it.value());
+    }
+
+    if (m_plugin->supportsVideoCardDatabase()) {
+        if (!videoCardsDestinationDir.exists() && !QDir().mkpath(videoCardsDestinationDir.absolutePath())) return false;
+        QByteArray cardsBytes;
+        QBuffer cardsBuffer(&cardsBytes);
+        if (!cardsBuffer.open(QIODevice::WriteOnly)) return false;
+        m_cardDatabase->write(&cardsBuffer);
+        cardsBuffer.close();
+        outputs.insert(videoCardsDestinationDir.absoluteFilePath(m_plugin->databaseFileName()), cardsBytes);
+    }
+
+    // Snapshot all destinations before changing any of them. If one file fails,
+    // previously committed files are restored or removed as appropriate.
+    QMap<QString, bool> existed;
+    QMap<QString, QByteArray> originals;
+    for (auto it = outputs.cbegin(); it != outputs.cend(); ++it) {
+        const bool fileExists = QFileInfo::exists(it.key());
+        existed.insert(it.key(), fileExists);
+        if (fileExists) {
+            QFile existing(it.key());
+            if (!existing.open(QIODevice::ReadOnly)) return false;
+            originals.insert(it.key(), existing.readAll());
+        }
+    }
+
+    QStringList committed;
+    for (auto it = outputs.cbegin(); it != outputs.cend(); ++it) {
+        if (writeAtomically(it.key(), it.value())) {
+            committed.append(it.key());
+            continue;
+        }
+
+        qWarning() << "Commit failed; rolling back the SGR file set:" << it.key();
+        for (auto rollback = committed.crbegin(); rollback != committed.crend(); ++rollback) {
+            if (existed.value(*rollback)) writeAtomically(*rollback, originals.value(*rollback));
+            else QFile::remove(*rollback);
+        }
         return false;
     }
-    qDebug() << "- Call cards database to write contents";
-    m_cardDatabase->write(&videoCardsOut);
-    videoCardsOut.close();
 
     return true;
 }

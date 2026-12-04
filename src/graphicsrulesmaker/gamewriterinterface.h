@@ -23,6 +23,9 @@
 #include <QtCore/QString>
 #include <QtCore/QFileInfo>
 #include <QtCore/QDir>
+#include <QtCore/QByteArray>
+#include <QtCore/QMap>
+#include <QtCore/QStringList>
 
 #include "graphicsrulesmaker_config.h"
 
@@ -96,6 +99,13 @@ public:
      * Write the graphics rules to the given device.
      */
     virtual void write(const QVariantMap& settings, QIODevice *target) = 0;
+
+    /** Optional capabilities for games whose data format differs from legacy writers. */
+    virtual bool supportsVideoCardDatabase() const { return true; }
+    virtual void setGameDirectory(const QDir&) {}
+    virtual QDir deploymentDirectory(const QDir& gameDirectory) const { return rulesFileName(gameDirectory).dir(); }
+    virtual QStringList companionFileNames() const { return {}; }
+    virtual QMap<QString, QByteArray> companionFiles(const QVariantMap&) const { return {}; }
 
     /**
      * Destructor

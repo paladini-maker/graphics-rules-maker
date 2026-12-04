@@ -9,7 +9,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(GraphicsRulesMaker REQUIRED)
 
-find_package(ImageMagick REQUIRED COMPONENTS convert)
+# ImageMagick 6 exposes the "convert" component; ImageMagick 7 on Windows
+# exposes the same functionality through "magick.exe" instead.
+find_package(ImageMagick QUIET COMPONENTS convert)
+if (ImageMagick_convert_EXECUTABLE)
+    set(IMAGEMAGICK_CONVERT_EXECUTABLE "${ImageMagick_convert_EXECUTABLE}")
+else()
+    find_program(IMAGEMAGICK_CONVERT_EXECUTABLE NAMES magick magick.exe)
+endif()
+if (NOT IMAGEMAGICK_CONVERT_EXECUTABLE)
+    message(FATAL_ERROR "ImageMagick was not found. Install ImageMagick 6 (convert) or ImageMagick 7 (magick).")
+endif()
 
 # Create icon from icon.png
 add_custom_command(OUTPUT "icon-48.png" "icon-32.png" "icon-16.png"
