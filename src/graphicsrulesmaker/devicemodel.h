@@ -56,7 +56,9 @@ class GRAPHICSRULESMAKER_EXPORT DeviceModel : public QAbstractTableModel
 private:
     QList<GraphicsDevice> m_devices;
 #ifdef Q_OS_WIN32
+#ifdef GRAPHICSRULESMAKER_WITH_D3D9
     bool loadD3d9();
+#endif
 #ifdef DXGI
     bool loadDxDgi();
 #endif

@@ -34,13 +34,17 @@ else()
 endif()
 
 if(WIN32)
-    find_package(DirectX9 REQUIRED)
-    include_directories(${DirectX9_INCLUDE_DIR})
+    # The Sims 4-only fork uses DXGI for read-only adapter discovery.
+    # The old game's Direct3D 9 renderer/device probe is optional and disabled
+    # by default so a legacy DirectX SDK is not required to build TS4.
+    option(WITH_LEGACY_D3D9 "Build the legacy Direct3D 9 adapter probe" OFF)
+    add_compile_definitions(DXGI)
 
-    if(DirectX9_DXGI_LIBRARY)
-        message(STATUS "DXGI Library found at " ${DirectX9_DXGI_LIBRARY})
-        add_definitions(-DDXGI)
-    endif(DirectX9_DXGI_LIBRARY)
+    if(WITH_LEGACY_D3D9)
+        find_package(DirectX9 REQUIRED)
+        include_directories(${DirectX9_INCLUDE_DIR})
+        add_compile_definitions(GRAPHICSRULESMAKER_WITH_D3D9)
+    endif()
 endif(WIN32)
 
 set(GraphicsRulesMaker_SRCS
@@ -124,10 +128,9 @@ target_include_directories(GraphicsRulesMaker INTERFACE
 )
 graphicsrulesmaker_translations(GraphicsRulesMaker LANGUAGES nl)
 
-if(WIN32)
-    # NOTE: ${DirectX9_DXGI_LIBRARY} is removed; we load it dynamically at runtime
-    target_link_libraries(GraphicsRulesMaker PRIVATE ${DirectX9_LIBRARY} )
-endif(WIN32)
+if(WIN32 AND WITH_LEGACY_D3D9)
+    target_link_libraries(GraphicsRulesMaker PRIVATE ${DirectX9_LIBRARY})
+endif()
 
 # Package installation
 include(CMakePackageConfigHelpers)

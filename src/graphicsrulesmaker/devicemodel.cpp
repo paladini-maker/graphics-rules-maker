@@ -23,7 +23,9 @@
 #ifdef DXGI
 #include <dxgi.h>
 #endif
+#ifdef GRAPHICSRULESMAKER_WITH_D3D9
 #include <d3d9.h>
+#endif
 #endif
 
 #ifndef SAFE_RELEASE
@@ -68,7 +70,9 @@ void DeviceModel::load()
 #ifdef DXGI
     isLoaded = isLoaded || loadDxDgi();
 #endif
+#ifdef GRAPHICSRULESMAKER_WITH_D3D9
     isLoaded = isLoaded || loadD3d9();
+#endif
 
     if (isLoaded) {
         emit(loaded());
@@ -78,6 +82,7 @@ void DeviceModel::load()
     }
 }
 
+#ifdef GRAPHICSRULESMAKER_WITH_D3D9
 bool DeviceModel::loadD3d9() {
     qDebug() << "Attempting D3D9...";
     HRESULT hr;
@@ -188,6 +193,7 @@ bool DeviceModel::loadD3d9() {
     qDebug() << "D3D9 Completed";
     return true;
 }
+#endif // GRAPHICSRULESMAKER_WITH_D3D9
 
 #ifdef DXGI
 bool DeviceModel::loadDxDgi()
