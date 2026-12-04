@@ -365,6 +365,7 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
         }
 
         const QVariantList propertyRows = expandedProperties.value(profileName).toList();
+        const int propertyRowCount = static_cast<int>(propertyRows.size());
         QSet<QString> uniquePropertyNames;
         int conditionalAssignments = 0;
         for (const QVariant& rawRow : propertyRows) {
@@ -384,7 +385,7 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
         form->addRow(propertiesLabel);
 
         if (!propertyRows.isEmpty()) {
-            auto* table = new QTableWidget(propertyRows.size(), 5, page);
+            auto* table = new QTableWidget(propertyRowCount, 5, page);
             table->setHorizontalHeaderLabels(
                 QStringList() << tr("Source setting") << tr("EA prop") << tr("EA value")
                               << tr("Activation / condition") << tr("Profile override"));
@@ -399,7 +400,7 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
             table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
             table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
 
-            for (int rowIndex = 0; rowIndex < propertyRows.size(); ++rowIndex) {
+            for (int rowIndex = 0; rowIndex < propertyRowCount; ++rowIndex) {
                 const QVariantMap row = propertyRows.at(rowIndex).toMap();
                 const QString sourceOption = row.value(QStringLiteral("sourceOption")).toString();
                 const QString sourceSetting = row.value(QStringLiteral("sourceSetting")).toString();
@@ -453,7 +454,7 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
                 table->setRowHeight(rowIndex, 28);
             }
 
-            table->setMinimumHeight(qMin(520, qMax(240, propertyRows.size() * 28 + 36)));
+            table->setMinimumHeight(qMin(520, qMax(240, propertyRowCount * 28 + 36)));
             form->addRow(table);
         } else {
             auto* empty = new QLabel(
