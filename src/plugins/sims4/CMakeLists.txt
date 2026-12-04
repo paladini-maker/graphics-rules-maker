@@ -11,6 +11,7 @@ find_package(GraphicsRulesMaker REQUIRED)
 graphicsrulesmaker_add_plugin(Sims4GameWriter
     sims4settings.cpp
     sims4gamewriter.cpp
+    sgrutils.cpp
 )
 
 install(TARGETS Sims4GameWriter
@@ -18,3 +19,13 @@ install(TARGETS Sims4GameWriter
     LIBRARY DESTINATION ${GraphicsRulesMaker_INSTALL_PLUGIN_DIR}
     COMPONENT application
 )
+
+if(BUILD_TESTING)
+    add_executable(Sims4SgrUtilsTests
+        ../../tests/sims4_sgrutils_tests.cpp
+        sgrutils.cpp
+    )
+    target_include_directories(Sims4SgrUtilsTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(Sims4SgrUtilsTests PRIVATE GraphicsRulesMaker)
+    add_test(NAME Sims4SgrUtilsTests COMMAND Sims4SgrUtilsTests)
+endif()

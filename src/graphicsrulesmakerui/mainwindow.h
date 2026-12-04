@@ -24,6 +24,7 @@
 #include <QtCore/QTranslator>
 #include <QtCore/QVariantMap>
 #include <QtCore/QDir>
+#include <QtCore/QList>
 
 namespace Ui {
 class MainWindow;
@@ -35,6 +36,7 @@ class GameWriterFactory;
 class GameWriterInterface;
 class GraphicsRulesWriter;
 class VideoCardDatabase;
+class QAction;
 class QAbstractButton;
 class QMessageBox;
 class QSettings;
@@ -59,6 +61,12 @@ private slots:
     void save();
     void saveGraphicRules();
     void saveVideoCards();
+    void importOptionsIni();
+    void saveProfile();
+    void loadProfile();
+    void undoSettings();
+    void redoSettings();
+    void recordSettingsChange();
 
     void askAddDevices();
     void addDeviceLink(const QString &link);
@@ -99,6 +107,15 @@ private:
     QLocale m_locale;
 
     bool m_initializing;
+    QAction* m_undoAction;
+    QAction* m_redoAction;
+    QVariantMap m_lastSettings;
+    QList<QVariantMap> m_undoStack;
+    QList<QVariantMap> m_redoStack;
+
+    void updateHistoryActions();
+    void applySettingsSnapshot(const QVariantMap& settings);
+    void applySettingsWithHistory(const QVariantMap& settings);
 };
 
 #endif // MAINWINDOW_H

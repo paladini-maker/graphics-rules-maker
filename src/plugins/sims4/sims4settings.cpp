@@ -4,6 +4,8 @@
 #include <QtCore/QMap>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QVariantMap>
+#include <QtCore/QSignalBlocker>
+#include <QtCore/QMap>
 #include <QtGui/QIntValidator>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFormLayout>
@@ -173,6 +175,7 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
             auto* edit = new QLineEdit(page);
             edit->setValidator(new QIntValidator(0, std::numeric_limits<int>::max(), edit));
             edit->setPlaceholderText(tr("EA / game default (unchanged)"));
+            connect(edit, &QLineEdit::textEdited, this, [this](const QString&) { emit settingsChanged(); });
             edit->setToolTip(tr("EA SGR integer option: %1. Leave blank to avoid an override.").arg(it.key()));
             if (!option.defaultValue.isEmpty()) edit->setText(option.defaultValue);
             control.initialValue = option.defaultValue;
@@ -181,6 +184,8 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
         } else {
             auto* combo = new QComboBox(page);
             combo->addItem(tr("EA / game default (unchanged)"), QString::fromLatin1(EaDefaultToken));
+            connect(combo, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                    [this](int) { emit settingsChanged(); });
             for (const QString& token : option.values) {
                 QString display = token;
                 if (display.startsWith(QLatin1Char('$'))) display.remove(0, 1);
@@ -244,12 +249,24 @@ void Sims4SettingsWidget::setSettings(const QVariantMap& settings)
 
     for (const Control& control : m_controls) {
         const QVariantMap group = control.group == QStringLiteral("graphics") ? graphics : common;
-        if (!group.contains(control.option)) continue;
-
-        const QString value = group.value(control.option).toString();
         if (control.integerEdit) {
-            control.integerEdit->setText(value);
+            const QSignalBlocker blocker(control.integerEdit);
+            control.integerEdit->setText(control.initialValue);
+            if (!group.contains(control.option)) continue;
+
+            const QString value = group.value(control.option).toString();
+            bool converted = false;
+            const qlonglong numeric = value.toLongLong(&converted, 10);
+            if (converted && numeric >= 0 && numeric <= std::numeric_limits<int>::max()) {
+                control.integerEdit->setText(value);
+            }
         } else if (control.combo) {
+            const QSignalBlocker blocker(control.combo);
+            const int initialIndex = control.combo->findData(control.initialValue);
+            if (initialIndex >= 0) control.combo->setCurrentIndex(initialIndex);
+            if (!group.contains(control.option)) continue;
+
+            const QString value = group.value(control.option).toString();
             const int index = control.combo->findData(value);
             if (index >= 0) control.combo->setCurrentIndex(index);
         }

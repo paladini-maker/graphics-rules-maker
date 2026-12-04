@@ -10,6 +10,7 @@ The TS4 writer is the only game plugin built by this fork.
 - Validates discrete tokens and numeric values against the matching EA option block type before appending `setOption` overrides.
 - Deploys `GraphicsRules.sgr` and `Ts4CommonRules.sgr` to the user's `ConfigOverride` folder.
 - Declares the video-card database unsupported so the host does not parse, preview, back up or write `GraphicsCards.sgr`.
+- Provides JSON graphics profiles, a conservative `Options.ini` importer for fields with explicit EA SGR mappings, and up to 100 undo/redo steps for user edits.
 
 ## Safety boundaries
 
@@ -17,4 +18,4 @@ The TS4 writer is the only game plugin built by this fork.
 - No parsing or rewriting of `GraphicsCards.sgr`.
 - Existing EA SGR lines are retained byte-for-byte; selected overrides are appended.
 - Destination backups and multi-file rollback are handled by the shared writer.
-- Windows x64 Release compilation succeeded in GitHub Actions. The staging and artifact-upload steps are being verified separately. A live Sims 4 session has not yet validated ConfigOverride behavior. Profile presets, current user `Options.ini` value import, undo/history UI and GPU-specific profiles remain future work.
+- Windows x64 Release compilation, CTest SGR regression tests, portable staging and artifact upload are checked in CI. A live Sims 4 session has not yet validated ConfigOverride behavior. GPU-specific profile auto-selection and broader import of quality enums remain future work.
