@@ -17,6 +17,7 @@
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QTabWidget>
 #include <QtWidgets/QTableWidget>
+#include <QtWidgets/QAbstractItemView>
 #include <QtWidgets/QTableWidgetItem>
 #include <QtWidgets/QHeaderView>
 #include <QtWidgets/QVBoxLayout>
@@ -364,10 +365,20 @@ void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
         }
 
         const QVariantList propertyRows = expandedProperties.value(profileName).toList();
+        QSet<QString> uniquePropertyNames;
+        int conditionalAssignments = 0;
+        for (const QVariant& rawRow : propertyRows) {
+            const QVariantMap propertyRow = rawRow.toMap();
+            uniquePropertyNames.insert(propertyRow.value(QStringLiteral("property")).toString());
+            if (!propertyRow.value(QStringLiteral("condition")).toString().isEmpty()) {
+                ++conditionalAssignments;
+            }
+        }
         auto* propertiesLabel = new QLabel(
-            tr("Expanded engine properties — %1 assignments (%2 possible source variants)")
+            tr("Expanded engine properties — %1 assignments, %2 distinct props, %3 conditional variants")
                 .arg(propertyRows.size())
-                .arg(propertyRows.size()),
+                .arg(uniquePropertyNames.size())
+                .arg(conditionalAssignments),
             page);
         propertiesLabel->setWordWrap(true);
         form->addRow(propertiesLabel);
