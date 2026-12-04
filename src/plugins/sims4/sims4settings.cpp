@@ -191,7 +191,7 @@ Sims4SettingsWidget::Sims4SettingsWidget(const QDir& gameDirectory, QWidget* par
                                  << QStringLiteral("SceneResolution"),
                    declaredEnums);
 
-    addQualityProfilesPage(tabs, graphicsBytes, declaredEnums);
+    addQualityProfilesPage(tabs, graphicsBytes, commonBytes, declaredEnums);
 
     addOptionsPage(tabs, tr("Display"), QStringLiteral("graphics"), graphicsPath,
                    QStringList() << QStringLiteral("FullScreen")
@@ -246,13 +246,16 @@ Sims4SettingsWidget::Sims4SettingsWidget(const QDir& gameDirectory, QWidget* par
 
 void Sims4SettingsWidget::addQualityProfilesPage(QTabWidget* tabs,
                                                  const QByteArray& graphicsRules,
+                                                 const QByteArray& commonRules,
                                                  const QMap<QString, int>& enumConstants)
 {
     const QVariantMap profiles = Sims4Sgr::parseQualityProfiles(graphicsRules);
     if (profiles.isEmpty()) return;
 
+    QByteArray allOptionRules = graphicsRules;
+    if (!commonRules.isEmpty()) allOptionRules.append("\n").append(commonRules);
     const QMap<QString, SgrOption> options =
-        parseOptions(QString::fromUtf8(graphicsRules), enumConstants);
+        parseOptions(QString::fromUtf8(allOptionRules), enumConstants);
 
     const QStringList profileOrder = {
         QStringLiteral("VisualQualityCustom"),
