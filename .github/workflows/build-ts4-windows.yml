@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
@@ -78,7 +78,7 @@ jobs:
         run: cmake --install build --config Release --prefix dist
 
       - name: Upload Windows x64 build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Graphics-Rules-Maker-Sims-4-Windows-x64
           path: dist/
