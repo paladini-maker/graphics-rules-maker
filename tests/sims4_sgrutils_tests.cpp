@@ -4,6 +4,8 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
 #include <QtCore/QVariantMap>
+#include <QtCore/QSet>
+#include <QtCore/QVariantList>
 
 #include <iostream>
 
@@ -97,6 +99,93 @@ int main(int argc, char** argv)
         ? readFixture(arguments.at(2), "Ts4CommonRules.sgr", ok) : QByteArray();
 
     if (!graphicsRules.isEmpty()) {
+        const QVariantMap qualityProfiles = Sims4Sgr::parseQualityProfiles(graphicsRules);
+        const QStringList expectedProfiles = {
+            QStringLiteral("VisualQualityCustom"),
+            QStringLiteral("VisualQualityLow"),
+            QStringLiteral("VisualQualityLowMedium"),
+            QStringLiteral("VisualQualityMedium"),
+            QStringLiteral("VisualQualityHigh"),
+            QStringLiteral("visualQualityUltra")
+        };
+        for (const QString& profileName : expectedProfiles) {
+            ok &= expect(qualityProfiles.contains(profileName),
+                         "all six EA VisualQuality profiles must be discovered");
+        }
+
+        ok &= expect(qualityProfiles.value(QStringLiteral("VisualQualityCustom")).toMap().isEmpty(),
+                     "Custom must preserve its intentionally empty EA profile mapping");
+        for (const QString& profileName : expectedProfiles.mid(1)) {
+            ok &= expect(qualityProfiles.value(profileName).toMap().size() == 12,
+                         "each non-Custom EA quality profile must expose all twelve optionProp settings");
+        }
+
+        const QVariantMap lowProfile = qualityProfiles.value(QStringLiteral("VisualQualityLow")).toMap();
+        ok &= expect(lowProfile.value(QStringLiteral("SceneResolution")).toList().first().toMap()
+                         .value(QStringLiteral("value")).toString() == QStringLiteral("$Medium"),
+                     "Low profile SceneResolution must match the EA declaration");
+        ok &= expect(lowProfile.value(QStringLiteral("SimQuality")).toList().first().toMap()
+                         .value(QStringLiteral("value")).toString() == QStringLiteral("$Low"),
+                     "Low profile SimQuality must match the EA declaration");
+
+        const QVariantMap highProfile = qualityProfiles.value(QStringLiteral("VisualQualityHigh")).toMap();
+        const QVariantList highObjectQuality = highProfile.value(QStringLiteral("ObjectQuality")).toList();
+        QSet<QString> highObjectValues;
+        bool sawVramCondition = false;
+        for (const QVariant& rawEntry : highObjectQuality) {
+            const QVariantMap entry = rawEntry.toMap();
+            highObjectValues.insert(entry.value(QStringLiteral("value")).toString());
+            sawVramCondition = sawVramCondition ||
+                entry.value(QStringLiteral("condition")).toString().contains(QStringLiteral("vMemoryLevel"));
+        }
+        ok &= expect(highObjectQuality.size() == 2 &&
+                     highObjectValues.contains(QStringLiteral("$High")) &&
+                     highObjectValues.contains(QStringLiteral("$Medium")) &&
+                     sawVramCondition,
+                     "High profile must retain both EA ObjectQuality values and their VRAM conditions");
+
+        const QVariantMap ultraProfile = qualityProfiles.value(QStringLiteral("visualQualityUltra")).toMap();
+        const QVariantList ultraSimQuality = ultraProfile.value(QStringLiteral("SimQuality")).toList();
+        QSet<QString> ultraSimValues;
+        for (const QVariant& rawEntry : ultraSimQuality) {
+            ultraSimValues.insert(rawEntry.toMap().value(QStringLiteral("value")).toString());
+        }
+        ok &= expect(ultraSimQuality.size() == 2 &&
+                     ultraSimValues.contains(QStringLiteral("$VeryHigh")) &&
+                     ultraSimValues.contains(QStringLiteral("$High")),
+                     "Ultra profile must retain both EA SimQuality values selected by VRAM");
+
+        QVariantMap highProfileOverrides;
+        highProfileOverrides.insert(QStringLiteral("ObjectQuality"), QStringLiteral("$High"));
+        QVariantMap customProfileOverrides;
+        customProfileOverrides.insert(QStringLiteral("LightingQuality"), QStringLiteral("$VeryHigh"));
+        QVariantMap profileOverrides;
+        profileOverrides.insert(QStringLiteral("VisualQualityHigh"), highProfileOverrides);
+        profileOverrides.insert(QStringLiteral("VisualQualityCustom"), customProfileOverrides);
+        const QByteArray profilePatched = Sims4Sgr::patchQualityProfiles(graphicsRules, profileOverrides);
+
+        const int customStart = profilePatched.indexOf("setting $VisualQualityCustom");
+        const int lowStart = profilePatched.indexOf("setting $VisualQualityLow");
+        const int customOverride = profilePatched.indexOf("optionProp LightingQuality $VeryHigh", customStart);
+        ok &= expect(customOverride > customStart && customOverride < lowStart,
+                     "Custom profile overrides must be inserted inside Custom only");
+
+        const int highStart = profilePatched.indexOf("setting $VisualQualityHigh");
+        const int ultraStart = profilePatched.indexOf("setting $visualQualityUltra");
+        const int highOverride = profilePatched.lastIndexOf("optionProp ObjectQuality $High", ultraStart);
+        ok &= expect(highOverride > highStart && highOverride < ultraStart,
+                     "High profile override must be appended after its conditional branches and before Ultra");
+        ok &= expect(profilePatched.contains("if ($vMemoryLevel >= $vMemoryLevelMedium)"),
+                     "editing a profile must preserve EA's original VRAM-dependent branch");
+
+        QVariantMap invalidProfileValues;
+        invalidProfileValues.insert(QStringLiteral("LightingQuality"), QStringLiteral("$NotAnEaSetting"));
+        QVariantMap invalidProfileOverrides;
+        invalidProfileOverrides.insert(QStringLiteral("VisualQualityHigh"), invalidProfileValues);
+        invalidProfileOverrides.insert(QStringLiteral("UnknownProfile"), highProfileOverrides);
+        ok &= expect(Sims4Sgr::patchQualityProfiles(graphicsRules, invalidProfileOverrides) == graphicsRules,
+                     "unknown profile names and undeclared setting values must be rejected");
+
         QVariantMap realGraphics;
         realGraphics.insert(QStringLiteral("LightingQuality"), QStringLiteral("$VeryHigh"));
         realGraphics.insert(QStringLiteral("ObjectQuality"), QStringLiteral("$High"));
