@@ -13,9 +13,9 @@ static bool expect(bool condition, const char* message)
     return false;
 }
 
-static QByteArray readFixture(const char* path, const char* label, bool& ok)
+static QByteArray readFixture(const QString& path, const char* label, bool& ok)
 {
-    QFile file(QString::fromLocal8Bit(path));
+    QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         std::cerr << "FAILED: could not read " << label << " fixture: " << path << std::endl;
         ok = false;
@@ -86,10 +86,13 @@ int main(int argc, char** argv)
 
     // Exercise the writer against the exact EA SGR snapshots tracked at repo root,
     // not only a synthetic fixture, so tests catch parser regressions in real blocks.
-    const QByteArray graphicsRules = readFixture(SIMS4_GRAPHICSRULES_FIXTURE,
-                                                   "GraphicsRules.sgr", ok);
-    const QByteArray commonRules = readFixture(SIMS4_COMMONRULES_FIXTURE,
-                                                "Ts4CommonRules.sgr", ok);
+    const QStringList arguments = app.arguments();
+    ok &= expect(arguments.size() >= 3,
+                 "CTest must pass the GraphicsRules.sgr and Ts4CommonRules.sgr fixture paths");
+    const QByteArray graphicsRules = arguments.size() >= 3
+        ? readFixture(arguments.at(1), "GraphicsRules.sgr", ok) : QByteArray();
+    const QByteArray commonRules = arguments.size() >= 3
+        ? readFixture(arguments.at(2), "Ts4CommonRules.sgr", ok) : QByteArray();
 
     if (!graphicsRules.isEmpty()) {
         QVariantMap realGraphics;
