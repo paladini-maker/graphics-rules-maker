@@ -599,7 +599,7 @@ QVariantMap parseQualityProfileProperties(const QByteArray& source,
                     }
 
                     if (!alreadyMapped) {
-                        mappings.append({optionName, settingIt.key(), QString(), 100000 + mappings.size()});
+                        mappings.append({optionName, settingIt.key(), QString(), 100000 + static_cast<int>(mappings.size())});
                     } else {
                         // The current EA mapping may be conditional. Add a
                         // second, unconditional row so a manual selector override
@@ -611,7 +611,7 @@ QVariantMap parseQualityProfileProperties(const QByteArray& source,
                             }
                         }
                         if (hasConditionalEntry) {
-                            mappings.append({optionName, settingIt.key(), QString(), 100000 + mappings.size()});
+                            mappings.append({optionName, settingIt.key(), QString(), 100000 + static_cast<int>(mappings.size())});
                         }
                     }
                 }
