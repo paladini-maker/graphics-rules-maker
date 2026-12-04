@@ -165,6 +165,20 @@ int main(int argc, char** argv)
             "visualquality=0\n"
             "useuncompressedtextures=0\n"
             "advancedrendering=1\n"
+            "usehidpi=1\n"
+            "useosdpi=1\n"
+            "fullscreen=1\n"
+            "thundersnowstorms=1\n"
+            "icyconditions=1\n"
+            "dynamickeyboardlightingenabled=1\n"
+            "razeroptionenabled=0\n"
+            "npccivicvoting=1\n"
+            "ecofootprintgameplay=1\n"
+            "buildecoeffects=1\n"
+            "lifestyeseffects=1\n"
+            "dustsystem=1\n"
+            "creatureaging=1\n"
+            "storyprogressioneffects=1\n"
             "colorassisttype=0\n"
             "colorassistcontrast=2\n"
             "colorassistbrightness=2\n"
@@ -220,6 +234,36 @@ int main(int argc, char** argv)
                     "Options.ini VisualQuality=0 must map to EA's Custom preset");
         expectValue(importedGraphics, QStringLiteral("UseUncompressedTextures"), QStringLiteral("$Off"),
                     "Options.ini texture toggle must map to EA Off");
+        expectValue(importedGraphics, QStringLiteral("AdvancedRendering"), QStringLiteral("$On"),
+                    "Options.ini AdvancedRendering must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("UseHiDpi"), QStringLiteral("$On"),
+                    "Options.ini UseHiDpi must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("UseOSDpi"), QStringLiteral("$On"),
+                    "Options.ini UseOSDpi must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("FullScreen"), QStringLiteral("$On"),
+                    "Options.ini FullScreen must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("ThunderSnowStorms"), QStringLiteral("$On"),
+                    "Options.ini ThunderSnowStorms must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("IcyConditions"), QStringLiteral("$On"),
+                    "Options.ini IcyConditions must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("DynamicKeyboardLightingEnabled"), QStringLiteral("$On"),
+                    "Options.ini DynamicKeyboardLightingEnabled must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("RazerOptionEnabled"), QStringLiteral("$Off"),
+                    "Options.ini RazerOptionEnabled must map to EA Off");
+        expectValue(importedGraphics, QStringLiteral("NPCCivicVoting"), QStringLiteral("$On"),
+                    "Options.ini NPCCivicVoting must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("EcoFootprintGameplay"), QStringLiteral("$On"),
+                    "Options.ini EcoFootprintGameplay must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("BuildEcoEffects"), QStringLiteral("$On"),
+                    "Options.ini BuildEcoEffects must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("LifestylesEffects"), QStringLiteral("$On"),
+                    "Options.ini LifestylesEffects must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("DustSystem"), QStringLiteral("$On"),
+                    "Options.ini DustSystem must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("CreatureAging"), QStringLiteral("$On"),
+                    "Options.ini CreatureAging must map to EA On");
+        expectValue(importedGraphics, QStringLiteral("StoryProgressionEffects"), QStringLiteral("$On"),
+                    "Options.ini StoryProgressionEffects must map to EA On");
         expectValue(importedGraphics, QStringLiteral("ColorAssistType"),
                     QStringLiteral("$NoColorVisionAssist"),
                     "Options.ini color-assist enum must use EA's named seti constant");
@@ -227,6 +271,8 @@ int main(int argc, char** argv)
                     "Options.ini color-assist contrast must map to EA Medium");
         expectValue(importedGraphics, QStringLiteral("ColorAssistBrightness"), QStringLiteral("$Medium"),
                     "Options.ini color-assist brightness must map to EA Medium");
+        expectValue(importedGraphics, QStringLiteral("UiScale"), QStringLiteral("100"),
+                    "integer UI scale must import directly");
         expectValue(importedGraphics, QStringLiteral("ResolutionWidth"), QStringLiteral("1920"),
                     "integer resolution width must import directly");
         expectValue(importedGraphics, QStringLiteral("ResolutionHeight"), QStringLiteral("1080"),
