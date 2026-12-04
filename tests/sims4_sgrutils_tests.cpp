@@ -128,6 +128,106 @@ int main(int argc, char** argv)
                          .value(QStringLiteral("value")).toString() == QStringLiteral("$Low"),
                      "Low profile SimQuality must match the EA declaration");
 
+        const QVariantMap expandedQualityProperties =
+            Sims4Sgr::parseQualityProfileProperties(graphicsRules, commonRules, true);
+        const QVariantList customPropertyRows =
+            expandedQualityProperties.value(QStringLiteral("VisualQualityCustom")).toList();
+        ok &= expect(customPropertyRows.size() >= 230,
+                     "Custom must expose the complete union of all property assignments reachable from quality options");
+
+        for (const QString& profileName : expectedProfiles) {
+            const QVariantList rows = expandedQualityProperties.value(profileName).toList();
+            ok &= expect(rows.size() >= 230,
+                         "every quality profile must expose all possible prop assignments for its twelve quality options");
+        }
+
+        QSet<QString> lowUniquePropertyNames;
+        QVariantList lowSimCacheRows;
+        bool sawLiveEditCondition = false;
+        for (const QVariant& rawRow : expandedQualityProperties.value(QStringLiteral("VisualQualityLow")).toList()) {
+            const QVariantMap row = rawRow.toMap();
+            lowUniquePropertyNames.insert(row.value(QStringLiteral("property")).toString());
+            if (row.value(QStringLiteral("sourceOption")).toString() == QStringLiteral("SimQuality") &&
+                row.value(QStringLiteral("sourceSetting")).toString() == QStringLiteral("Low") &&
+                row.value(QStringLiteral("property")).toString() == QStringLiteral("SimCacheSizeLimit")) {
+                lowSimCacheRows.append(row);
+            }
+            if (row.value(QStringLiteral("property")).toString() == QStringLiteral("ObjectLODBias") &&
+                row.value(QStringLiteral("condition")).toString().contains(QStringLiteral("isLiveEdit"))) {
+                sawLiveEditCondition = true;
+            }
+        }
+        ok &= expect(lowUniquePropertyNames.size() >= 70,
+                     "profile expansion must include all seventy-plus distinct engine property names");
+        ok &= expect(lowSimCacheRows.size() == 2,
+                     "both SimCacheSizeLimit branches must remain individually visible");
+        ok &= expect(sawLiveEditCondition,
+                     "nested isLiveEdit property branches must be preserved in the expanded view");
+
+        bool sawVramPropertyBranch = false;
+        QSet<QString> highObjectPropBranches;
+        for (const QVariant& rawRow : expandedQualityProperties.value(QStringLiteral("VisualQualityHigh")).toList()) {
+            const QVariantMap row = rawRow.toMap();
+            if (row.value(QStringLiteral("sourceOption")).toString() == QStringLiteral("ObjectQuality") &&
+                row.value(QStringLiteral("property")).toString() == QStringLiteral("ObjectLODBias")) {
+                highObjectPropBranches.insert(row.value(QStringLiteral("sourceSetting")).toString());
+                sawVramPropertyBranch = sawVramPropertyBranch ||
+                    row.value(QStringLiteral("profileCondition")).toString().contains(QStringLiteral("vMemoryLevel"));
+            }
+        }
+        ok &= expect(highObjectPropBranches.contains(QStringLiteral("High")) &&
+                     highObjectPropBranches.contains(QStringLiteral("Medium")) &&
+                     sawVramPropertyBranch,
+                     "High profile must show the complete ObjectQuality property variants guarded by VRAM");
+
+        const QVariantMap activeLowProperties =
+            Sims4Sgr::parseQualityProfileProperties(graphicsRules, commonRules, false);
+        QVariantMap chosenPropertyRow;
+        for (const QVariant& rawRow :
+             activeLowProperties.value(QStringLiteral("VisualQualityLow")).toList()) {
+            const QVariantMap row = rawRow.toMap();
+            if (row.value(QStringLiteral("sourceOption")).toString() == QStringLiteral("SimQuality") &&
+                row.value(QStringLiteral("sourceSetting")).toString() == QStringLiteral("Low") &&
+                row.value(QStringLiteral("property")).toString() == QStringLiteral("SimCacheSizeLimit") &&
+                row.value(QStringLiteral("value")).toString() == QStringLiteral("20")) {
+                chosenPropertyRow = row;
+                break;
+            }
+        }
+        ok &= expect(!chosenPropertyRow.isEmpty(),
+                     "the active property catalog must identify the original Low SimCacheSizeLimit branch");
+
+        QVariantMap propertyOverrideEntry;
+        propertyOverrideEntry.insert(QStringLiteral("id"), chosenPropertyRow.value(QStringLiteral("id")));
+        propertyOverrideEntry.insert(QStringLiteral("value"), QStringLiteral("77"));
+        QVariantList propertyOverrideEntries;
+        propertyOverrideEntries.append(propertyOverrideEntry);
+        QVariantMap profilePropertyOverrides;
+        profilePropertyOverrides.insert(QStringLiteral("VisualQualityLow"), propertyOverrideEntries);
+
+        const QByteArray propPatched =
+            Sims4Sgr::patchQualityProfileProperties(graphicsRules, profilePropertyOverrides, commonRules);
+        const int lowProfileStart = propPatched.indexOf("setting $VisualQualityLow");
+        const int lowMediumProfileStart = propPatched.indexOf("setting $VisualQualityLowMedium");
+        const int propOverridePosition = propPatched.indexOf("prop $ConfigGroup SimCacheSizeLimit 77", lowProfileStart);
+        ok &= expect(propOverridePosition > lowProfileStart && propOverridePosition < lowMediumProfileStart,
+                     "profile-local property overrides must be inserted inside only the selected profile");
+        ok &= expect(propPatched.contains("if (") &&
+                     propPatched.contains("SimCacheSizeLimit 77") &&
+                     propPatched.contains("SimCacheSizeLimit 35"),
+                     "editing one conditional value must preserve the sibling EA condition and value");
+
+        QVariantMap unsafePropertyEntry;
+        unsafePropertyEntry.insert(QStringLiteral("id"), chosenPropertyRow.value(QStringLiteral("id")));
+        unsafePropertyEntry.insert(QStringLiteral("value"), QStringLiteral("77\nsetOption VisualQuality $visualQualityUltra"));
+        QVariantList unsafePropertyEntries;
+        unsafePropertyEntries.append(unsafePropertyEntry);
+        QVariantMap unsafePropertyOverrides;
+        unsafePropertyOverrides.insert(QStringLiteral("VisualQualityLow"), unsafePropertyEntries);
+        ok &= expect(Sims4Sgr::patchQualityProfileProperties(graphicsRules, unsafePropertyOverrides, commonRules)
+                         == graphicsRules,
+                     "multi-line property values must be rejected rather than injecting SGR statements");
+
         const QVariantMap highProfile = qualityProfiles.value(QStringLiteral("VisualQualityHigh")).toMap();
         const QVariantList highObjectQuality = highProfile.value(QStringLiteral("ObjectQuality")).toList();
         QSet<QString> highObjectValues;
