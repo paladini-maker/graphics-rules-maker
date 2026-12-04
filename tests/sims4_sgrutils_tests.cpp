@@ -157,12 +157,13 @@ int main(int argc, char** argv)
 
         QVariantMap highProfileOverrides;
         highProfileOverrides.insert(QStringLiteral("ObjectQuality"), QStringLiteral("$High"));
+        highProfileOverrides.insert(QStringLiteral("TerrainSlopeScaling"), QStringLiteral("$Off"));
         QVariantMap customProfileOverrides;
         customProfileOverrides.insert(QStringLiteral("LightingQuality"), QStringLiteral("$VeryHigh"));
         QVariantMap profileOverrides;
         profileOverrides.insert(QStringLiteral("VisualQualityHigh"), highProfileOverrides);
         profileOverrides.insert(QStringLiteral("VisualQualityCustom"), customProfileOverrides);
-        const QByteArray profilePatched = Sims4Sgr::patchQualityProfiles(graphicsRules, profileOverrides);
+        const QByteArray profilePatched = Sims4Sgr::patchQualityProfiles(graphicsRules, profileOverrides, commonRules);
 
         const int customStart = profilePatched.indexOf("setting $VisualQualityCustom");
         const int lowStart = profilePatched.indexOf("setting $VisualQualityLow");
@@ -175,6 +176,9 @@ int main(int argc, char** argv)
         const int highOverride = profilePatched.lastIndexOf("optionProp ObjectQuality $High", ultraStart);
         ok &= expect(highOverride > highStart && highOverride < ultraStart,
                      "High profile override must be appended after its conditional branches and before Ultra");
+        const int slopeOverride = profilePatched.lastIndexOf("optionProp TerrainSlopeScaling $Off", ultraStart);
+        ok &= expect(slopeOverride > highStart && slopeOverride < ultraStart,
+                     "the common-file TerrainSlopeScaling option must also be editable inside each profile");
         ok &= expect(profilePatched.contains("if ($vMemoryLevel >= $vMemoryLevelMedium)"),
                      "editing a profile must preserve EA's original VRAM-dependent branch");
 
@@ -183,7 +187,7 @@ int main(int argc, char** argv)
         QVariantMap invalidProfileOverrides;
         invalidProfileOverrides.insert(QStringLiteral("VisualQualityHigh"), invalidProfileValues);
         invalidProfileOverrides.insert(QStringLiteral("UnknownProfile"), highProfileOverrides);
-        ok &= expect(Sims4Sgr::patchQualityProfiles(graphicsRules, invalidProfileOverrides) == graphicsRules,
+        ok &= expect(Sims4Sgr::patchQualityProfiles(graphicsRules, invalidProfileOverrides, commonRules) == graphicsRules,
                      "unknown profile names and undeclared setting values must be rejected");
 
         QVariantMap realGraphics;
