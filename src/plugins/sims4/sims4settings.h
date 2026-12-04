@@ -36,6 +36,7 @@ private:
 
     void addQualityProfilesPage(QTabWidget* tabs,
                                 const QByteArray& graphicsRules,
+                                const QByteArray& commonRules,
                                 const QMap<QString, int>& enumConstants);
     void addOptionsPage(QTabWidget* tabs,
                         const QString& title,
