@@ -532,8 +532,9 @@ void MainWindow::importOptionsIni()
     if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
         m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
 
-    const QDir userDataDirectory =
-        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath()).dir();
+    QDir userDataDirectory =
+        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath());
+    userDataDirectory.cdUp();
     const QString defaultPath = userDataDirectory.filePath(QStringLiteral("Options.ini"));
     const QString path = QFileDialog::getOpenFileName(this, tr("Import The Sims 4 Options.ini"), defaultPath,
         tr("Options.ini (Options.ini);;INI files (*.ini);;All files (*.*)"));
@@ -616,8 +617,9 @@ void MainWindow::saveProfile()
 {
     if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
         m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
-    const QDir userDataDirectory =
-        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath()).dir();
+    QDir userDataDirectory =
+        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath());
+    userDataDirectory.cdUp();
     const QString directory = userDataDirectory.filePath(
         QStringLiteral("Graphics Rules Maker/Profiles"));
     if (!QDir().mkpath(directory)) {
@@ -647,8 +649,9 @@ void MainWindow::loadProfile()
 {
     if (!m_currentGameSettingsWidget || !m_graphicsRulesWriter->plugin() ||
         m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
-    const QDir userDataDirectory =
-        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath()).dir();
+    QDir userDataDirectory =
+        m_graphicsRulesWriter->plugin()->deploymentDirectory(m_graphicsRulesWriter->gamePath());
+    userDataDirectory.cdUp();
     const QString directory = userDataDirectory.filePath(
         QStringLiteral("Graphics Rules Maker/Profiles"));
     const QString path = QFileDialog::getOpenFileName(this, tr("Load graphics profile"), directory, tr("Graphics profiles (*.json)"));
