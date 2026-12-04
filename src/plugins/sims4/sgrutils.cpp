@@ -513,7 +513,8 @@ QByteArray patchQualityProfiles(const QByteArray& source,
 
 
 QVariantMap parseQualityProfileProperties(const QByteArray& source,
-                                          const QByteArray& commonRules)
+                                          const QByteArray& commonRules,
+                                          bool includeAllPossibleSettings)
 {
     const QVariantMap profileMappings = parseQualityProfiles(source);
     if (profileMappings.isEmpty()) return {};
@@ -541,6 +542,7 @@ QVariantMap parseQualityProfileProperties(const QByteArray& source,
     QVariantMap result;
     for (const QString& profileName : profileOrder) {
         if (!profileMappings.contains(profileName)) continue;
+        const QVariantMap profileMap = profileMappings.value(profileName).toMap();
 
         struct MappingRecord {
             QString option;
@@ -548,37 +550,70 @@ QVariantMap parseQualityProfileProperties(const QByteArray& source,
             QString condition;
             int order = 0;
         };
-        QList<MappingRecord> mappings;
-        const QVariantMap profileMap = profileMappings.value(profileName).toMap();
-        QSet<QString> mappedOptions;
 
-        for (auto optionIt = profileMap.cbegin(); optionIt != profileMap.cend(); ++optionIt) {
-            mappedOptions.insert(optionIt.key());
-            const QVariantList entries = optionIt.value().toList();
-            for (const QVariant& rawEntry : entries) {
+        QList<MappingRecord> mappings;
+        for (const QString& optionName : allQualityOptions) {
+            const QVariantList rawEntries = profileMap.value(optionName).toList();
+            QList<MappingRecord> entries;
+            for (const QVariant& rawEntry : rawEntries) {
                 const QVariantMap entry = rawEntry.toMap();
                 QString setting = entry.value(QStringLiteral("value")).toString();
                 if (setting.startsWith(QLatin1Char('$'))) setting.remove(0, 1);
-                mappings.append({optionIt.key(), setting,
-                                 entry.value(QStringLiteral("condition")).toString(),
-                                 entry.value(QStringLiteral("order")).toInt()});
+                entries.append({optionName, setting,
+                                entry.value(QStringLiteral("condition")).toString(),
+                                entry.value(QStringLiteral("order")).toInt()});
             }
-        }
 
-        // EA's Custom profile is intentionally empty. Expose the full union of
-        // property branches reachable through the twelve quality options so it
-        // can be authored as a genuinely custom profile. When custom optionProp
-        // choices have already been saved, those selected settings take priority
-        // for that option; all remaining options keep their available choices.
-        if (profileName == QStringLiteral("VisualQualityCustom")) {
-            int syntheticOrder = 0;
-            for (const QString& optionName : allQualityOptions) {
-                if (mappedOptions.contains(optionName)) continue;
+            // A later unconditional optionProp is an explicit profile override
+            // and supersedes the original conditional EA mapping for this option.
+            if (!entries.isEmpty()) {
+                int lastUnconditional = -1;
+                for (int i = 0; i < entries.size(); ++i) {
+                    if (entries.at(i).condition.isEmpty()) lastUnconditional = i;
+                }
+                if (lastUnconditional >= 0) {
+                    if (!includeAllPossibleSettings) {
+                        mappings.append(entries.at(lastUnconditional));
+                    } else {
+                        mappings.append(entries.at(lastUnconditional));
+                    }
+                } else if (!includeAllPossibleSettings) {
+                    for (const MappingRecord& entry : entries) mappings.append(entry);
+                } else {
+                    for (const MappingRecord& entry : entries) mappings.append(entry);
+                }
+            }
+
+            if (includeAllPossibleSettings) {
                 const auto optionDefinition = definitions.constFind(optionName);
                 if (optionDefinition == definitions.cend()) continue;
+
                 for (auto settingIt = optionDefinition.value().cbegin();
                      settingIt != optionDefinition.value().cend(); ++settingIt) {
-                    mappings.append({optionName, settingIt.key(), QString(), syntheticOrder++});
+                    bool alreadyMapped = false;
+                    for (const MappingRecord& entry : entries) {
+                        if (entry.setting == settingIt.key()) {
+                            alreadyMapped = true;
+                            break;
+                        }
+                    }
+
+                    if (!alreadyMapped) {
+                        mappings.append({optionName, settingIt.key(), QString(), 100000 + mappings.size()});
+                    } else {
+                        // The current EA mapping may be conditional. Add a
+                        // second, unconditional row so a manual selector override
+                        // can edit the same token without inheriting that branch.
+                        bool hasConditionalEntry = false;
+                        for (const MappingRecord& entry : entries) {
+                            if (entry.setting == settingIt.key() && !entry.condition.isEmpty()) {
+                                hasConditionalEntry = true;
+                            }
+                        }
+                        if (hasConditionalEntry) {
+                            mappings.append({optionName, settingIt.key(), QString(), 100000 + mappings.size()});
+                        }
+                    }
                 }
             }
         }
@@ -646,7 +681,7 @@ QByteArray patchQualityProfileProperties(const QByteArray& source,
     const QVariantMap parsedProfiles = parseQualityProfiles(source);
     if (parsedProfiles.isEmpty()) return source;
 
-    const QVariantMap parsedProperties = parseQualityProfileProperties(source, commonRules);
+    const QVariantMap parsedProperties = parseQualityProfileProperties(source, commonRules, false);
     if (parsedProperties.isEmpty()) return source;
 
     const QStringList lines = QString::fromUtf8(source).split(QLatin1Char('\n'), Qt::KeepEmptyParts);
