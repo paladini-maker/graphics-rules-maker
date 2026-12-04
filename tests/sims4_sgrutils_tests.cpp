@@ -1,4 +1,5 @@
 #include "sgrutils.h"
+#include "graphicsrulesmaker/sims4optionsini.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QFile>
@@ -142,6 +143,173 @@ int main(int argc, char** argv)
         invalidCommon.insert(QStringLiteral("ForceDX9"), QStringLiteral("2"));
         ok &= expect(Sims4Sgr::patchSetOptions(commonRules, invalidCommon) == commonRules,
                      "invalid enum/integer values must be rejected in Ts4CommonRules.sgr");
+    }
+
+    if (!graphicsRules.isEmpty() && !commonRules.isEmpty()) {
+        // Values mirror the installed Options.ini layout. Each enum must map
+        // through a literal EA seti constant to a setting token in its option block.
+        const QByteArray optionsIni =
+            "[unrelated]\n"
+            "lightingquality=1\n"
+            "[options]\n"
+            "lightingquality=3\n"
+            "generalreflections=3\n"
+            "objectquality=3\n"
+            "visualeffects=3\n"
+            "postprocessing=0\n"
+            "terrainquality=2\n"
+            "edgesmoothing=3\n"
+            "simquality=4\n"
+            "viewdistance=3\n"
+            "sceneresolution=3\n"
+            "visualquality=0\n"
+            "useuncompressedtextures=0\n"
+            "advancedrendering=1\n"
+            "colorassisttype=0\n"
+            "colorassistcontrast=2\n"
+            "colorassistbrightness=2\n"
+            "uiscale=100\n"
+            "resolutionwidth=1366\n"
+            "resolutionheight=768\n"
+            "resolutionrefresh=0\n"
+            "verticalsync=1\n"
+            "windowedfullscreen=0\n"
+            "frameratelimit=200\n"
+            "terrainslopescaling=1\n"
+            "forcedx9=0\n"
+            "disablescreensaverinfullscreenmode=1\n"
+            "audioquality=3\n"
+            "unknownquality=3\n"
+            "[other]\n"
+            "objectquality=1\n";
+
+        const QVariantMap imported =
+            Sims4OptionsIni::importSettings(optionsIni, graphicsRules, commonRules);
+        const QVariantMap importedGraphics = imported.value(QStringLiteral("graphics")).toMap();
+        const QVariantMap importedCommon = imported.value(QStringLiteral("common")).toMap();
+
+        const auto expectValue = [&ok](const QVariantMap& group,
+                                       const QString& key,
+                                       const QString& expected,
+                                       const char* message) {
+            ok &= expect(group.value(key).toString() == expected, message);
+        };
+
+        expectValue(importedGraphics, QStringLiteral("LightingQuality"), QStringLiteral("$High"),
+                    "Options.ini LightingQuality=3 must map through EA seti High=3");
+        expectValue(importedGraphics, QStringLiteral("GeneralReflections"), QStringLiteral("$High"),
+                    "Options.ini GeneralReflections=3 must map to EA High");
+        expectValue(importedGraphics, QStringLiteral("ObjectQuality"), QStringLiteral("$High"),
+                    "Options.ini ObjectQuality=3 must map to EA High");
+        expectValue(importedGraphics, QStringLiteral("VisualEffects"), QStringLiteral("$High"),
+                    "Options.ini VisualEffects=3 must map to EA High");
+        expectValue(importedGraphics, QStringLiteral("PostProcessing"), QStringLiteral("$Off"),
+                    "Options.ini PostProcessing=0 must map to EA Off");
+        expectValue(importedGraphics, QStringLiteral("TerrainQuality"), QStringLiteral("$Medium"),
+                    "Options.ini TerrainQuality=2 must map to EA Medium");
+        expectValue(importedGraphics, QStringLiteral("EdgeSmoothing"), QStringLiteral("$High"),
+                    "Options.ini EdgeSmoothing=3 must map to EA High");
+        expectValue(importedGraphics, QStringLiteral("SimQuality"), QStringLiteral("$VeryHigh"),
+                    "Options.ini SimQuality=4 must map to EA VeryHigh");
+        expectValue(importedGraphics, QStringLiteral("ViewDistance"), QStringLiteral("$High"),
+                    "Options.ini ViewDistance=3 must map to EA High");
+        expectValue(importedGraphics, QStringLiteral("SceneResolution"), QStringLiteral("$High"),
+                    "Options.ini SceneResolution=3 must map to EA High");
+        expectValue(importedGraphics, QStringLiteral("VisualQuality"),
+                    QStringLiteral("$VisualQualityCustom"),
+                    "Options.ini VisualQuality=0 must map to EA's Custom preset");
+        expectValue(importedGraphics, QStringLiteral("UseUncompressedTextures"), QStringLiteral("$Off"),
+                    "Options.ini texture toggle must map to EA Off");
+        expectValue(importedGraphics, QStringLiteral("ColorAssistType"),
+                    QStringLiteral("$NoColorVisionAssist"),
+                    "Options.ini color-assist enum must use EA's named seti constant");
+        expectValue(importedGraphics, QStringLiteral("ColorAssistContrast"), QStringLiteral("$Medium"),
+                    "Options.ini color-assist contrast must map to EA Medium");
+        expectValue(importedGraphics, QStringLiteral("ColorAssistBrightness"), QStringLiteral("$Medium"),
+                    "Options.ini color-assist brightness must map to EA Medium");
+        expectValue(importedGraphics, QStringLiteral("ResolutionWidth"), QStringLiteral("1366"),
+                    "integer resolution width must import directly");
+        expectValue(importedGraphics, QStringLiteral("ResolutionHeight"), QStringLiteral("768"),
+                    "integer resolution height must import directly");
+        expectValue(importedGraphics, QStringLiteral("ResolutionRefresh"), QStringLiteral("0"),
+                    "integer refresh value zero must import as the user's system-default value");
+        ok &= expect(!importedGraphics.contains(QStringLiteral("UnknownQuality")),
+                     "unknown option names must not be imported");
+        const QByteArray outOfRangeRefresh =
+            "[options]\nresolutionrefresh=4294967295\n";
+        const QVariantMap rejectedRefresh =
+            Sims4OptionsIni::importSettings(outOfRangeRefresh, graphicsRules, commonRules);
+        ok &= expect(!rejectedRefresh.value(QStringLiteral("graphics")).toMap()
+                         .contains(QStringLiteral("ResolutionRefresh")),
+                     "uint32 sentinel outside the editor range must be rejected");
+
+        expectValue(importedCommon, QStringLiteral("VerticalSync"), QStringLiteral("$On"),
+                    "Options.ini VerticalSync must map using EA Off/On seti constants");
+        expectValue(importedCommon, QStringLiteral("WindowedFullScreen"), QStringLiteral("$Off"),
+                    "Options.ini WindowedFullScreen must map using EA Off/On seti constants");
+        expectValue(importedCommon, QStringLiteral("FrameRateLimit"), QStringLiteral("200"),
+                    "Options.ini frame-rate limit must import as a declared SGR integer");
+        expectValue(importedCommon, QStringLiteral("TerrainSlopeScaling"), QStringLiteral("$On"),
+                    "Options.ini TerrainSlopeScaling must map using EA Off/On seti constants");
+        expectValue(importedCommon, QStringLiteral("ForceDX9"), QStringLiteral("$Off"),
+                    "Options.ini ForceDX9 must map using EA Off/On seti constants");
+        expectValue(importedCommon, QStringLiteral("DisableScreensaverInFullscreenMode"), QStringLiteral("$On"),
+                    "Options.ini screensaver toggle must map using EA Off/On seti constants");
+        ok &= expect(!importedCommon.contains(QStringLiteral("AudioQuality")),
+                     "common-file audio settings must stay outside this graphics importer");
+
+        QVariantMap granularAfterPreset;
+        granularAfterPreset.insert(QStringLiteral("VisualQuality"), QStringLiteral("$VisualQualityCustom"));
+        granularAfterPreset.insert(QStringLiteral("LightingQuality"), QStringLiteral("$VeryHigh"));
+        granularAfterPreset.insert(QStringLiteral("ObjectQuality"), QStringLiteral("$High"));
+        const QByteArray ordered = Sims4Sgr::patchSetOptions(graphicsRules, granularAfterPreset);
+        const int presetPosition = ordered.lastIndexOf("setOption VisualQuality $VisualQualityCustom");
+        const int lightingPosition = ordered.lastIndexOf("setOption LightingQuality $VeryHigh");
+        const int objectPosition = ordered.lastIndexOf("setOption ObjectQuality $High");
+        ok &= expect(presetPosition >= 0 && lightingPosition > presetPosition && objectPosition > presetPosition,
+                     "VisualQuality preset must be written before granular settings so they take precedence");
+
+        const QVariantMap invalidQuality =
+            Sims4OptionsIni::importSettings(
+                QByteArray("[options]\nlightingquality=99\nvisualquality=6\n"),
+                graphicsRules, commonRules);
+        const QVariantMap invalidQualityGraphics =
+            invalidQuality.value(QStringLiteral("graphics")).toMap();
+        ok &= expect(!invalidQualityGraphics.contains(QStringLiteral("LightingQuality")) &&
+                     !invalidQualityGraphics.contains(QStringLiteral("VisualQuality")),
+                     "numeric values without a matching declared setting must not be guessed");
+
+        const QByteArray ambiguousGraphics =
+            "seti Low 1\n"
+            "seti Low 2\n"
+            "option Quality\n"
+            "    setting $Low\n"
+            "end\n";
+        const QVariantMap ambiguousImport = Sims4OptionsIni::importSettings(
+            QByteArray("[options]\nquality=1\n"),
+            ambiguousGraphics, QByteArray());
+        ok &= expect(!ambiguousImport.value(QStringLiteral("graphics")).toMap()
+                         .contains(QStringLiteral("Quality")),
+                     "conflicting seti definitions must not be used for numeric import");
+
+        const QMap<QString, int> enumConstants =
+            Sims4OptionsIni::parseEnumConstants(graphicsRules, commonRules);
+        const QMap<QString, QString> visualQualityNumbers =
+            Sims4OptionsIni::numericValuesForSettings(
+                QStringList() << QStringLiteral("$VisualQualityCustom")
+                              << QStringLiteral("$VisualQualityLow")
+                              << QStringLiteral("$VisualQualityLowMedium")
+                              << QStringLiteral("$VisualQualityMedium")
+                              << QStringLiteral("$VisualQualityHigh")
+                              << QStringLiteral("$visualQualityUltra"),
+                enumConstants);
+        ok &= expect(visualQualityNumbers.value(QStringLiteral("$VisualQualityCustom")) == QStringLiteral("0") &&
+                     visualQualityNumbers.value(QStringLiteral("$VisualQualityLow")) == QStringLiteral("1") &&
+                     visualQualityNumbers.value(QStringLiteral("$VisualQualityLowMedium")) == QStringLiteral("2") &&
+                     visualQualityNumbers.value(QStringLiteral("$VisualQualityMedium")) == QStringLiteral("3") &&
+                     visualQualityNumbers.value(QStringLiteral("$VisualQualityHigh")) == QStringLiteral("4") &&
+                     visualQualityNumbers.value(QStringLiteral("$visualQualityUltra")) == QStringLiteral("5"),
+                     "VisualQuality 0-5 map must match the six EA seti declarations");
     }
 
     if (!ok) return 1;

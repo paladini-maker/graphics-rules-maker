@@ -5,6 +5,7 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QList>
+#include <QtCore/QMap>
 #include <QtCore/QStringList>
 
 class QComboBox;
@@ -36,7 +37,8 @@ private:
                         const QString& title,
                         const QString& group,
                         const QString& filePath,
-                        const QStringList& allowList = QStringList());
+                        const QStringList& allowList,
+                        const QMap<QString, int>& enumConstants);
 };
 
 #endif // SIMS4SETTINGS_H

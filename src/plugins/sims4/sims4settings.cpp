@@ -1,7 +1,7 @@
 #include "sims4settings.h"
+#include "graphicsrulesmaker/sims4optionsini.h"
 
 #include <QtCore/QFile>
-#include <QtCore/QMap>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QVariantMap>
 #include <QtCore/QSignalBlocker>
@@ -23,6 +23,7 @@ constexpr auto EaDefaultToken = "__EA_DEFAULT__";
 
 struct SgrOption {
     QStringList values;
+    QMap<QString, QString> numericValues;
     QString defaultValue;
     bool integer = false;
 };
@@ -34,7 +35,9 @@ static QString readTextFile(const QString& path)
     return QString::fromUtf8(file.readAll());
 }
 
-static QMap<QString, SgrOption> parseOptions(const QString& source)
+static QMap<QString, SgrOption> parseOptions(
+    const QString& source,
+    const QMap<QString, int>& enumConstants)
 {
     const QStringList lines = source.split('\n', Qt::KeepEmptyParts);
     const QRegularExpression optionRx(QStringLiteral("^\\s*option\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*$"));
@@ -96,6 +99,8 @@ static QMap<QString, SgrOption> parseOptions(const QString& source)
         }
 
         option.defaultValue = defaults.value(name);
+        option.numericValues =
+            Sims4OptionsIni::numericValuesForSettings(option.values, enumConstants);
         if (!option.values.isEmpty() || option.integer) {
             result.insert(name, option);
         }
@@ -117,8 +122,9 @@ Sims4SettingsWidget::Sims4SettingsWidget(const QDir& gameDirectory, QWidget* par
     auto* root = new QVBoxLayout(this);
     auto* intro = new QLabel(
         tr("Controls are generated from the installed EA SGR option blocks. "
-           "Dropdowns expose declared settings; integer fields write raw non-negative SGR values. "
-           "Leave an integer field blank to preserve the EA/game default and its conditional logic."),
+           "The editor separates quality, display, rendering, accessibility and environment controls. "
+           "Options.ini numbers are shown only when an unambiguous seti mapping exists in the EA scripts. "
+           "Leave integer fields blank to preserve EA/game defaults and conditional logic."),
         this);
     intro->setWordWrap(true);
     root->addWidget(intro);
@@ -127,16 +133,74 @@ Sims4SettingsWidget::Sims4SettingsWidget(const QDir& gameDirectory, QWidget* par
     root->addWidget(tabs, 1);
 
     const QDir binDirectory(gameDirectory.absoluteFilePath(QStringLiteral("Game/Bin")));
-    addOptionsPage(tabs, tr("Graphics"), QStringLiteral("graphics"),
-                   binDirectory.filePath(QStringLiteral("GraphicsRules.sgr")));
-    addOptionsPage(tabs, tr("Display and engine"), QStringLiteral("common"),
-                   binDirectory.filePath(QStringLiteral("Ts4CommonRules.sgr")),
+    const QString graphicsPath = binDirectory.filePath(QStringLiteral("GraphicsRules.sgr"));
+    const QString commonPath = binDirectory.filePath(QStringLiteral("Ts4CommonRules.sgr"));
+    QFile graphicsFile(graphicsPath);
+    QFile commonFile(commonPath);
+    QByteArray graphicsBytes;
+    QByteArray commonBytes;
+    if (graphicsFile.open(QIODevice::ReadOnly)) graphicsBytes = graphicsFile.readAll();
+    if (commonFile.open(QIODevice::ReadOnly)) commonBytes = commonFile.readAll();
+    const QMap<QString, int> declaredEnums =
+        Sims4OptionsIni::parseEnumConstants(graphicsBytes, commonBytes);
+
+    addOptionsPage(tabs, tr("Quality"), QStringLiteral("graphics"), graphicsPath,
+                   QStringList() << QStringLiteral("VisualQuality")
+                                 << QStringLiteral("LightingQuality")
+                                 << QStringLiteral("GeneralReflections")
+                                 << QStringLiteral("ObjectQuality")
+                                 << QStringLiteral("VisualEffects")
+                                 << QStringLiteral("PostProcessing")
+                                 << QStringLiteral("UseUncompressedTextures")
+                                 << QStringLiteral("TerrainQuality")
+                                 << QStringLiteral("EdgeSmoothing")
+                                 << QStringLiteral("SimQuality")
+                                 << QStringLiteral("ViewDistance")
+                                 << QStringLiteral("SceneResolution"),
+                   declaredEnums);
+
+    addOptionsPage(tabs, tr("Display"), QStringLiteral("graphics"), graphicsPath,
+                   QStringList() << QStringLiteral("FullScreen")
+                                 << QStringLiteral("ResolutionWidth")
+                                 << QStringLiteral("ResolutionHeight")
+                                 << QStringLiteral("ResolutionRefresh")
+                                 << QStringLiteral("UiScale")
+                                 << QStringLiteral("UseHiDpi")
+                                 << QStringLiteral("UseOSDpi"),
+                   declaredEnums);
+
+    addOptionsPage(tabs, tr("Rendering"), QStringLiteral("graphics"), graphicsPath,
+                   QStringList() << QStringLiteral("AdvancedRendering"),
+                   declaredEnums);
+
+    addOptionsPage(tabs, tr("Accessibility"), QStringLiteral("graphics"), graphicsPath,
+                   QStringList() << QStringLiteral("ColorAssistType")
+                                 << QStringLiteral("ColorAssistContrast")
+                                 << QStringLiteral("ColorAssistBrightness"),
+                   declaredEnums);
+
+    addOptionsPage(tabs, tr("Environment and extras"), QStringLiteral("graphics"), graphicsPath,
+                   QStringList() << QStringLiteral("ThunderSnowStorms")
+                                 << QStringLiteral("IcyConditions")
+                                 << QStringLiteral("DynamicKeyboardLightingEnabled")
+                                 << QStringLiteral("RazerOptionEnabled")
+                                 << QStringLiteral("NPCCivicVoting")
+                                 << QStringLiteral("EcoFootprintGameplay")
+                                 << QStringLiteral("BuildEcoEffects")
+                                 << QStringLiteral("LifestylesEffects")
+                                 << QStringLiteral("DustSystem")
+                                 << QStringLiteral("CreatureAging")
+                                 << QStringLiteral("StoryProgressionEffects"),
+                   declaredEnums);
+
+    addOptionsPage(tabs, tr("Display and engine"), QStringLiteral("common"), commonPath,
                    QStringList() << QStringLiteral("TerrainSlopeScaling")
                                  << QStringLiteral("ForceDX9")
                                  << QStringLiteral("VerticalSync")
                                  << QStringLiteral("WindowedFullScreen")
                                  << QStringLiteral("FrameRateLimit")
-                                 << QStringLiteral("DisableScreensaverInFullscreenMode"));
+                                 << QStringLiteral("DisableScreensaverInFullscreenMode"),
+                   declaredEnums);
 
     if (m_controls.isEmpty()) {
         auto* warning = new QLabel(tr("No editable EA SGR options were found. Verify the selected game folder and its Game/Bin files."), this);
@@ -149,34 +213,41 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
                                          const QString& title,
                                          const QString& group,
                                          const QString& filePath,
-                                         const QStringList& allowList)
+                                         const QStringList& allowList,
+                                         const QMap<QString, int>& enumConstants)
 {
     const QString source = readTextFile(filePath);
     if (source.isEmpty()) return;
 
-    const QMap<QString, SgrOption> options = parseOptions(source);
+    const QMap<QString, SgrOption> options = parseOptions(source, enumConstants);
     auto* scroll = new QScrollArea(tabs);
     scroll->setWidgetResizable(true);
     auto* page = new QWidget(scroll);
     auto* form = new QFormLayout(page);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
-    for (auto it = options.cbegin(); it != options.cend(); ++it) {
-        if (!allowList.isEmpty() && !allowList.contains(it.key())) continue;
+    // Preserve the category order authored by the UI: the master VisualQuality
+    // preset appears before the individual options it can supply defaults for.
+    for (const QString& optionName : allowList) {
+        const auto it = options.constFind(optionName);
+        if (it == options.cend()) continue;
 
         const SgrOption& option = it.value();
-        const QString label = displayName(it.key()) + QStringLiteral("  [") + it.key() + QStringLiteral("]");
+        const QString label = displayName(optionName) + QStringLiteral("  [") + optionName + QStringLiteral("]");
 
         Control control;
         control.group = group;
-        control.option = it.key();
+        control.option = optionName;
 
         if (option.integer) {
             auto* edit = new QLineEdit(page);
             edit->setValidator(new QIntValidator(0, std::numeric_limits<int>::max(), edit));
+            edit->setMaxLength(10);
             edit->setPlaceholderText(tr("EA / game default (unchanged)"));
             connect(edit, &QLineEdit::textEdited, this, [this](const QString&) { emit settingsChanged(); });
-            edit->setToolTip(tr("EA SGR integer option: %1. Leave blank to avoid an override.").arg(it.key()));
+            edit->setToolTip(tr("EA SGR integer option: %1. Leave blank to avoid an override. "
+                                "Options.ini values are imported only when they fit the supported integer range.")
+                                 .arg(optionName));
             if (!option.defaultValue.isEmpty()) edit->setText(option.defaultValue);
             control.initialValue = option.defaultValue;
             control.integerEdit = edit;
@@ -186,9 +257,17 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
             combo->addItem(tr("EA / game default (unchanged)"), QString::fromLatin1(EaDefaultToken));
             connect(combo, qOverload<int>(&QComboBox::currentIndexChanged), this,
                     [this](int) { emit settingsChanged(); });
+
+            QStringList tooltipLines;
+            tooltipLines << tr("EA SGR option: %1").arg(it.key());
             for (const QString& token : option.values) {
                 QString display = token;
                 if (display.startsWith(QLatin1Char('$'))) display.remove(0, 1);
+                if (option.numericValues.contains(token)) {
+                    const QString numericValue = option.numericValues.value(token);
+                    display += tr("  (Options.ini: %1)").arg(numericValue);
+                    tooltipLines << QStringLiteral("%1 = %2").arg(token, numericValue);
+                }
                 combo->addItem(display, token);
             }
 
@@ -198,7 +277,7 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
             const int selected = combo->findData(initialValue);
             if (selected < 0) continue;
             combo->setCurrentIndex(selected);
-            combo->setToolTip(tr("EA SGR option: %1").arg(it.key()));
+            combo->setToolTip(tooltipLines.join(QLatin1Char('\n')));
             control.initialValue = initialValue;
             control.combo = combo;
             form->addRow(label, combo);

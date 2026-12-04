@@ -3,6 +3,7 @@
 #include <QtCore/QStringList>
 #include <QtCore/QPair>
 #include <QtCore/QDebug>
+#include <algorithm>
 #include <limits>
 
 namespace Sims4Sgr {
@@ -69,6 +70,14 @@ QByteArray patchSetOptions(const QByteArray& source, const QVariantMap& values)
     }
 
     if (validated.isEmpty()) return source;
+
+    // A VisualQuality preset supplies baseline optionProp values. Emit it
+    // before the per-option controls so explicit granular overrides win.
+    std::stable_sort(validated.begin(), validated.end(),
+        [](const QPair<QString, QString>& left, const QPair<QString, QString>& right) {
+            return left.first == QStringLiteral("VisualQuality") &&
+                   right.first != QStringLiteral("VisualQuality");
+        });
     const QByteArray newline = source.contains("\r\n") ? QByteArray("\r\n") : QByteArray("\n");
     QByteArray output = source;
     if (!output.isEmpty() && !output.endsWith("\n")) output.append(newline);

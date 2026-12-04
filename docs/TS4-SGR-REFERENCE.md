@@ -11,11 +11,12 @@ The three files remain immutable reference inputs. The application reads the ins
 
 ## Editor behavior
 
-- The UI discovers `option` / `setting` blocks from the installed `GraphicsRules.sgr` and selected graphics/display options in `Ts4CommonRules.sgr`.
+- The UI discovers `option` / `setting` blocks from the installed `GraphicsRules.sgr` and selected graphics/display options in `Ts4CommonRules.sgr`. It shows all 34 GraphicsRules options, organized into Quality, Display, Rendering, Accessibility, and Environment / extras, plus six display/engine options from the common file.
 - A control with an unconditional top-level EA `setOption` value starts at that value.
 - Options whose current value is selected by conditional hardware logic or external game settings start as **EA / game default (unchanged)**. That sentinel does not write an override.
 - When a user selects a setting, the writer verifies that the option and setting token exist in the same EA option block, then appends a top-level `setOption <name> <setting>` directive after the existing script. Existing EA lines, comments, bytes and line endings are not normalized or rewritten.
 - The writer only accepts simple option identifiers and setting tokens already declared by EA. Invalid or unknown choices are ignored.
+- Quality presets and individual properties are independently editable. When both `VisualQuality` and individual quality controls are overridden, the preset is emitted first, followed by the granular overrides, so the individual selections win.
 - `GraphicsCards.sgr` is always read-only. It is not loaded through the legacy VideoCardDatabase parser and is never written to ConfigOverride.
 
 ## File deployment
@@ -30,4 +31,16 @@ The companion file is copied even when no common rules were changed because the 
 
 The editor exposes the 30 discrete graphics options, four integer controls from `GraphicsRules.sgr` (`UiScale`, `ResolutionWidth`, `ResolutionHeight`, `ResolutionRefresh`), and the integer `FrameRateLimit` plus five display/engine selectors from `Ts4CommonRules.sgr`. Integer fields are written only when the user changes their value; blank fields preserve EA's current/default and conditional logic. Other `Ts4CommonRules.sgr` options include audio, gameplay, telemetry, online, and pack-specific settings and are intentionally excluded from this graphics-focused editor.
 
-The importer supports only Options.ini fields with directly verified mappings: resolution, UI scale, frame-rate limit and selected on/off display options. Quality-level enums are deliberately not guessed. User edits provide up to 100 undo/redo steps, and profiles are stored as versioned JSON. The counts are lexical inventory, not runtime or graphics-engine validation. Integer values are constrained to non-negative 32-bit values in the current UI; the writer independently rejects values that do not match an EA integer option declaration.
+### Options.ini numeric mapping
+
+The importer derives mappings from literal seti declarations in the installed EA SGR files and the matching setting token in each option block. It does not infer an enum from position or from another setting.
+
+Verified shared constants in this EA SGR set include:
+- Off=0, On=1
+- Low=1, Medium=2, High=3, VeryHigh=4
+- VisualQualityCustom=0, VisualQualityLow=1, VisualQualityLowMedium=2, VisualQualityMedium=3, VisualQualityHigh=4, visualQualityUltra=5
+- Color-assist names are mapped through their own literal seti constants.
+
+Thus a numeric value is imported only when exactly one token in that option block matches it. Conflicting duplicate seti constants, missing mappings, unrecognized option names, and values outside the supported integer range are skipped. The importer covers all graphics options in GraphicsRules.sgr, supported integer settings, and six curated display/engine options in Ts4CommonRules.sgr; audio and gameplay-only common options are excluded. ResolutionRefresh=4294967295 is treated as an unsupported unsigned sentinel and left unchanged.
+
+User edits provide up to 100 undo/redo steps, and profiles are stored as versioned JSON. Integer values are constrained to non-negative 32-bit values in the current UI; the writer independently rejects values that do not match an EA integer option declaration. The counts are lexical inventory, not runtime or graphics-engine validation.

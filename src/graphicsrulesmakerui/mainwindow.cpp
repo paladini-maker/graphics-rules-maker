@@ -45,6 +45,7 @@
     #include <QtWidgets/QFileSystemModel>
 #endif
 
+#include "graphicsrulesmaker/sims4optionsini.h"
 #include "graphicsrulesmaker/abstractsettingswidget.h"
 #include "graphicsrulesmaker/devicemodel.h"
 #include "graphicsrulesmaker/videocarddatabase.h"
@@ -540,77 +541,56 @@ void MainWindow::importOptionsIni()
         tr("Options.ini (Options.ini);;INI files (*.ini);;All files (*.*)"));
     if (path.isEmpty()) return;
 
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        QMessageBox::critical(this, tr("Import Options.ini"), tr("The selected Options.ini file could not be read."));
+    QFile optionsFile(path);
+    if (!optionsFile.open(QIODevice::ReadOnly)) {
+        QMessageBox::critical(this, tr("Import Options.ini"),
+            tr("The selected Options.ini file could not be read."));
         return;
     }
 
-    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
-    const QRegularExpression entryRx(QStringLiteral("^\\s*([A-Za-z0-9_]+)\\s*=\\s*([^\\s;#]+)"));
-    QMap<QString, QString> entries;
-    bool inOptions = false;
-    for (const QString& rawLine : lines) {
-        const QString line = rawLine.trimmed();
-        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
-            inOptions = line.compare(QStringLiteral("[options]"), Qt::CaseInsensitive) == 0;
-            continue;
-        }
-        if (!inOptions || line.startsWith(QLatin1Char(';')) || line.startsWith(QLatin1Char('#'))) continue;
-        const auto match = entryRx.match(line);
-        if (match.hasMatch()) entries.insert(match.captured(1).toLower(), match.captured(2));
+    const QFileInfo graphicsRulesInfo =
+        m_graphicsRulesWriter->plugin()->rulesFileName(m_graphicsRulesWriter->gamePath());
+    const QFileInfo commonRulesInfo(
+        graphicsRulesInfo.dir().absoluteFilePath(QStringLiteral("Ts4CommonRules.sgr")));
+
+    QFile graphicsRulesFile(graphicsRulesInfo.absoluteFilePath());
+    QFile commonRulesFile(commonRulesInfo.absoluteFilePath());
+    if (!graphicsRulesFile.open(QIODevice::ReadOnly) ||
+        !commonRulesFile.open(QIODevice::ReadOnly)) {
+        QMessageBox::critical(this, tr("Import Options.ini"),
+            tr("The installed EA GraphicsRules.sgr and Ts4CommonRules.sgr files must both be readable to verify numeric mappings."));
+        return;
     }
 
-    QVariantMap graphics;
-    QVariantMap common;
-    const auto importInteger = [&entries](const QString& key, QVariantMap& group, const QString& option) {
-        if (!entries.contains(key)) return;
-        bool converted = false;
-        const qlonglong value = entries.value(key).toLongLong(&converted, 10);
-        if (converted && value >= 0 && value <= std::numeric_limits<int>::max()) {
-            group.insert(option, QString::number(value));
-        }
-    };
-    importInteger(QStringLiteral("uiscale"), graphics, QStringLiteral("UiScale"));
-    importInteger(QStringLiteral("resolutionwidth"), graphics, QStringLiteral("ResolutionWidth"));
-    importInteger(QStringLiteral("resolutionheight"), graphics, QStringLiteral("ResolutionHeight"));
-    importInteger(QStringLiteral("resolutionrefresh"), graphics, QStringLiteral("ResolutionRefresh"));
-    importInteger(QStringLiteral("frameratelimit"), common, QStringLiteral("FrameRateLimit"));
-
-    const QPair<QString, QString> booleanMappings[] = {
-        {QStringLiteral("verticalsync"), QStringLiteral("VerticalSync")},
-        {QStringLiteral("windowedfullscreen"), QStringLiteral("WindowedFullScreen")},
-        {QStringLiteral("disablescreensaverinfullscreenmode"), QStringLiteral("DisableScreensaverInFullscreenMode")},
-        {QStringLiteral("terrainslopescaling"), QStringLiteral("TerrainSlopeScaling")},
-        {QStringLiteral("forcedx9"), QStringLiteral("ForceDX9")}
-    };
-    for (const auto& mapping : booleanMappings) {
-        if (!entries.contains(mapping.first)) continue;
-        const QString value = entries.value(mapping.first);
-        if (value == QStringLiteral("0")) common.insert(mapping.second, QStringLiteral("$Off"));
-        else if (value == QStringLiteral("1")) common.insert(mapping.second, QStringLiteral("$On"));
-    }
-
-    QVariantMap imported;
-    if (!graphics.isEmpty()) imported.insert(QStringLiteral("graphics"), graphics);
-    if (!common.isEmpty()) imported.insert(QStringLiteral("common"), common);
+    const QVariantMap imported = Sims4OptionsIni::importSettings(
+        optionsFile.readAll(), graphicsRulesFile.readAll(), commonRulesFile.readAll());
     if (imported.isEmpty()) {
         QMessageBox::information(this, tr("Import Options.ini"),
-            tr("No compatible graphics settings were found. The importer supports display dimensions, UI scale, frame-rate limit, and selected on/off options."));
+            tr("No compatible graphics settings were found. Numeric values are imported only when the installed EA SGR files declare an unambiguous matching seti value; unsupported or ambiguous values are left unchanged."));
         return;
     }
 
     QVariantMap merged = m_currentGameSettingsWidget->settings();
+    int importedCount = 0;
+    QStringList importedNames;
     for (auto groupIt = imported.cbegin(); groupIt != imported.cend(); ++groupIt) {
         QVariantMap target = merged.value(groupIt.key()).toMap();
         const QVariantMap sourceGroup = groupIt.value().toMap();
-        for (auto it = sourceGroup.cbegin(); it != sourceGroup.cend(); ++it) target.insert(it.key(), it.value());
+        for (auto it = sourceGroup.cbegin(); it != sourceGroup.cend(); ++it) {
+            target.insert(it.key(), it.value());
+            importedNames.append(it.key());
+            ++importedCount;
+        }
         merged.insert(groupIt.key(), target);
     }
-    const int count = graphics.size() + common.size();
+
     applySettingsWithHistory(merged);
+    importedNames.sort(Qt::CaseInsensitive);
     QMessageBox::information(this, tr("Import Options.ini"),
-        tr("Imported %1 compatible graphics/display values. Other Options.ini fields were left unchanged because their enum mapping is not verified against the installed EA SGR declarations.").arg(count));
+        tr("Imported %1 graphics/display values using mappings verified from the installed EA SGR files:\n\n%2\n\n"
+           "Unmapped, ambiguous, out-of-range, audio and gameplay values were left unchanged.")
+            .arg(importedCount)
+            .arg(importedNames.join(QStringLiteral(", "))));
 }
 
 void MainWindow::saveProfile()

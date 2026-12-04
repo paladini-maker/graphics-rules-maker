@@ -25,7 +25,7 @@ if(BUILD_TESTING)
         ../../../tests/sims4_sgrutils_tests.cpp
         sgrutils.cpp
     )
-    target_include_directories(Sims4SgrUtilsTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(Sims4SgrUtilsTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src)
     if(WITH_QT5)
         target_link_libraries(Sims4SgrUtilsTests PRIVATE Qt5::Core)
     else()
