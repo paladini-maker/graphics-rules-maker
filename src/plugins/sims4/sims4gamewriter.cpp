@@ -108,19 +108,24 @@ QByteArray Sims4GameWriter::patchSetOptions(const QByteArray& source, const QVar
     const QStringList lines = text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
     const QRegularExpression optionRx(QStringLiteral("^\\s*option\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*$"));
     const QRegularExpression settingRx(QStringLiteral("^\\s*setting\\s+(\\S+)"));
+    const QRegularExpression integerRx(QStringLiteral("^\\s*integer\\s+-?\\d+\\s*$"));
+    const QRegularExpression integerValueRx(QStringLiteral("^-?\\d+$"));
 
     QList<QPair<QString, QString>> validated;
     for (auto it = values.cbegin(); it != values.cend(); ++it) {
         const QString optionName = it.key();
         const QString settingValue = it.value().toString();
+        const bool isSettingToken = QRegularExpression(QStringLiteral("^\\$?[A-Za-z0-9_]+$")).match(settingValue).hasMatch();
+        const bool isIntegerValue = integerValueRx.match(settingValue).hasMatch();
         if (!QRegularExpression(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]*$")).match(optionName).hasMatch() ||
-            !QRegularExpression(QStringLiteral("^\\$?[A-Za-z0-9_]+$")).match(settingValue).hasMatch()) {
+            (!isSettingToken && !isIntegerValue)) {
             qWarning() << "Rejected malformed SGR option override:" << optionName;
             continue;
         }
 
         bool optionFound = false;
         bool valueAllowed = false;
+        bool integerOption = false;
         int nestedIf = 0;
         for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
             QString line = lines.at(lineIndex);
@@ -137,6 +142,7 @@ QByteArray Sims4GameWriter::patchSetOptions(const QByteArray& source, const QVar
             if (settingMatch.hasMatch() && settingMatch.captured(1) == settingValue) {
                 valueAllowed = true;
             }
+            if (integerRx.match(line).hasMatch()) integerOption = true;
             if (trimmed.startsWith(QStringLiteral("if ")) || trimmed.startsWith(QStringLiteral("if("))) {
                 ++nestedIf;
             } else if (trimmed == QStringLiteral("endif") && nestedIf > 0) {
@@ -146,7 +152,7 @@ QByteArray Sims4GameWriter::patchSetOptions(const QByteArray& source, const QVar
             }
         }
 
-        if (!optionFound || !valueAllowed) {
+        if (!optionFound || !(valueAllowed || (integerOption && isIntegerValue))) {
             qWarning() << "Rejected SGR override not present in an EA option/setting block:" << optionName << settingValue;
             continue;
         }

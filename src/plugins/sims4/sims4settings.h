@@ -5,8 +5,10 @@
 
 #include <QtCore/QDir>
 #include <QtCore/QList>
+#include <QtCore/QStringList>
 
 class QComboBox;
+class QLineEdit;
 class QTabWidget;
 
 class Sims4SettingsWidget : public AbstractSettingsWidget
@@ -25,6 +27,7 @@ private:
         QString option;
         QString initialValue;
         QComboBox* combo = nullptr;
+        QLineEdit* integerEdit = nullptr;
     };
 
     QList<Control> m_controls;
