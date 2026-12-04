@@ -118,7 +118,33 @@ static QString displayName(const QString& option)
 static QString settingDisplayName(const QString& option, const QString& token)
 {
     QString value = token;
-    if (value.startsWith(QLatin1Char('
+    if (value.startsWith(QLatin1Char('$'))) value.remove(0, 1);
+
+    if (option == QStringLiteral("VisualQuality")) {
+        static const QMap<QString, QString> presetNames = {
+            {QStringLiteral("VisualQualityCustom"), QStringLiteral("Custom")},
+            {QStringLiteral("VisualQualityLow"), QStringLiteral("Low")},
+            {QStringLiteral("VisualQualityLowMedium"), QStringLiteral("Low-Medium")},
+            {QStringLiteral("VisualQualityMedium"), QStringLiteral("Medium")},
+            {QStringLiteral("VisualQualityHigh"), QStringLiteral("High")},
+            {QStringLiteral("visualQualityUltra"), QStringLiteral("Ultra")}
+        };
+        if (presetNames.contains(value)) return presetNames.value(value);
+    } else if (option == QStringLiteral("ColorAssistType")) {
+        static const QMap<QString, QString> assistNames = {
+            {QStringLiteral("NoColorVisionAssist"), QStringLiteral("None")},
+            {QStringLiteral("ProtanopiaAssist"), QStringLiteral("Protanopia")},
+            {QStringLiteral("DeuteranopiaAssist"), QStringLiteral("Deuteranopia")},
+            {QStringLiteral("TritanopiaAssist"), QStringLiteral("Tritanopia")}
+        };
+        if (assistNames.contains(value)) return assistNames.value(value);
+    }
+
+    value.replace(QRegularExpression(QStringLiteral("([a-z0-9])([A-Z])")),
+                  QStringLiteral("\\1 \\2"));
+    return value;
+}
+}
 
 Sims4SettingsWidget::Sims4SettingsWidget(const QDir& gameDirectory, QWidget* parent)
     : AbstractSettingsWidget(parent)
