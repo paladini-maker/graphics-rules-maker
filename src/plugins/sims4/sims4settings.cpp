@@ -5,6 +5,7 @@
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QVariantMap>
+#include <QtCore/QVariantList>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QMap>
 #include <QtCore/QSet>
