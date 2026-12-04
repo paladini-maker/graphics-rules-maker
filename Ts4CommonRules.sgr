@@ -1,0 +1,856 @@
+log "Parsing common configuration script"
+setb textureMemorySizeOK true
+if ($textureMemory == 0)
+    seti textureMemory       32
+    setb textureMemorySizeOK false
+endif
+seti cpuLevelUber       4
+seti cpuLevelHigh       3
+seti cpuLevelMedium     2
+seti cpuLevelLow        1
+seti cpuLevel $cpuLevelMedium
+seti threadLevelHigh       3
+seti threadLevelMedium     2
+seti threadLevelLow        1
+seti threadLevel $threadLevelHigh
+setProp $ConfigGroup RenderD3DThreadingEnabled true
+setProp $ConfigGroup RenderMultithreadingEnabled true
+seti cardLevelHigh          4
+setProp $ConfigGroup EnableSoftwareSkinning false
+setProp $ConfigGroup ShadowColorFormatWorkaround false
+seti gpumemAdjust 0
+setProp $ConfigGroup RenderShadowMode 2
+seti Off 0
+seti On  1
+seti Low        1
+seti Medium     2
+seti High       3
+seti VeryHigh   4
+option NumBoots
+    integer 0
+        prop $ConfigGroup NumBoots 0
+end
+setProp $ConfigGroup RenderShadowCacheVBSize 65536
+setProp $ConfigGroup RenderShadowCacheIBSize 1048576
+setProp $ConfigGroup RenderInstancingVBSize 262144
+setProp $ConfigGroup RenderPickOcclusionQuery false
+setProp $ConfigGroup RenderPickFrameDelay 1
+setProp $ConfigGroup RenderPickFuzzinessRadius 0
+option TerrainSlopeScaling
+    setting $Off
+        prop $ConfigGroup TerrainSlopeScalingEnabled 0
+    setting $On
+        prop $ConfigGroup TerrainSlopeScalingEnabled 1
+end
+setOption TerrainSlopeScaling $On
+if ($isWindows)
+    option ForceDX9
+        setting $Off
+            prop $ConfigGroup ForceDX9 0
+        setting $On
+            prop $ConfigGroup ForceDX9 1
+    end
+    setOption ForceDX9 $Off
+endif
+option VerticalSync
+    setting $Off
+        prop $ConfigGroup VerticalSync 0
+    setting $On
+        prop $ConfigGroup VerticalSync 1
+end
+setOption VerticalSync $Off
+option WindowedFullScreen
+    setting $Off
+        prop $ConfigGroup WindowedFullScreen 0
+    setting $On
+        prop $ConfigGroup WindowedFullScreen 1
+end
+setOption WindowedFullScreen $Off
+option FrameRateLimit
+    integer 200
+        prop $ConfigGroup FrameRateLimit 200
+end
+setOption FrameRateLimit 200
+option DisableScreensaverInFullscreenMode
+    setting $Off
+        prop $ConfigGroup DisableScreensaverInFullscreenMode 0
+    setting $On
+        prop $ConfigGroup DisableScreensaverInFullscreenMode 1
+end
+setOption DisableScreensaverInFullscreenMode $On
+option AudioQuality
+    setting $Low
+        prop $ConfigGroup AudioQuality 1
+    setting $Medium
+        prop $ConfigGroup AudioQuality 2
+    setting $High
+        prop $ConfigGroup AudioQuality 3
+end
+seti AudioStereo    1
+seti AudioHeadphone 2
+seti AudioQuad      3
+seti Audio51        4
+seti Audio71        5
+option AudioOutputMode
+    setting $AudioStereo
+        prop $ConfigGroup AudioOutputMode $AudioStereo
+    setting $AudioHeadphone
+        prop $ConfigGroup AudioOutputMode $AudioHeadphone
+    setting $AudioQuad
+        prop $ConfigGroup AudioOutputMode $AudioQuad
+    setting $Audio51
+        prop $ConfigGroup AudioOutputMode $Audio51
+    setting $Audio71
+        prop $ConfigGroup AudioOutputMode $Audio71
+end
+setOption AudioOutputMode $AudioStereo
+option MasterLevel
+    integer 255
+        prop $ConfigGroup MasterLevel 255
+end
+setOption MasterLevel 255
+option VoiceLevel
+    integer 255
+        prop $ConfigGroup VoiceLevel 255
+end
+setOption VoiceLevel 255
+option SoundFXLevel
+    integer 255
+        prop $ConfigGroup SoundFXLevel 255
+end
+setOption SoundFXLevel 255
+option MusicLevel
+    integer 255
+        prop $ConfigGroup MusicLevel 255
+end
+setOption MusicLevel 255
+option MenuMusicLevel
+    integer 255
+        prop $ConfigGroup MenuMusicLevel 255
+end
+setOption MenuMusicLevel 255
+option UISoundSXLevel
+    integer 255
+        prop $ConfigGroup UISoundSXLevel 255
+end
+setOption UISoundSXLevel 255
+option AmbientLevel
+    integer 255
+        prop $ConfigGroup AmbientLevel 255
+end
+setOption AmbientLevel 255
+option FocusMute
+    setting $Off
+        prop $ConfigGroup FocusMute 0
+    setting $On
+        prop $ConfigGroup FocusMute 1
+end
+setOption FocusMute $On
+option MoodChange
+    setting $Off
+        prop $ConfigGroup MoodChange 0
+    setting $On
+        prop $ConfigGroup MoodChange 1
+end
+setOption MoodChange $On
+option VoiceMute
+    setting $Off
+        prop $ConfigGroup VoiceMute 0
+    setting $On
+        prop $ConfigGroup VoiceMute 1
+end
+setOption VoiceMute $Off
+option SoundFXMute
+    setting $Off
+        prop $ConfigGroup SoundFXMute 0
+    setting $On
+        prop $ConfigGroup SoundFXMute 1
+end
+setOption SoundFXMute $Off
+option MusicMute
+    setting $Off
+        prop $ConfigGroup MusicMute 0
+    setting $On
+        prop $ConfigGroup MusicMute 1
+end
+setOption MusicMute $Off
+option UIMute
+    setting $Off
+        prop $ConfigGroup UIMute 0
+    setting $On
+        prop $ConfigGroup UIMute 1
+end
+setOption UIMute $Off
+option AmbientMute
+    setting $Off
+        prop $ConfigGroup AmbientMute 0
+    setting $On
+        prop $ConfigGroup AmbientMute 1
+end
+setOption AmbientMute $Off
+option MatchSpeedStereoMusic
+    setting $Off
+        prop $ConfigGroup MatchSpeedStereoMusic 0
+    setting $On
+        prop $ConfigGroup MatchSpeedStereoMusic 1
+end
+setOption MatchSpeedStereoMusic $On
+option SafeForStreamMusic
+    setting $Off
+        prop $ConfigGroup SafeForStreamMusic 0
+    setting $On
+        prop $ConfigGroup SafeForStreamMusic 1
+end
+setOption SafeForStreamMusic $Off
+option EdgeScrolling
+    setting $Off
+        prop $ConfigGroup EdgeScrolling 0
+    setting $On
+        prop $ConfigGroup EdgeScrolling 1
+end
+setOption EdgeScrolling $On
+option EdgeScrollingWarning
+    setting $Off
+        prop $ConfigGroup EdgeScrollingWarning 0
+    setting $On
+        prop $ConfigGroup EdgeScrollingWarning 1
+end
+setOption EdgeScrollingWarning $On
+option EnableTelemetry
+    setting $Off
+        prop $ConfigGroup EnableTelemetry 0
+    setting $On
+        prop $ConfigGroup EnableTelemetry 1
+end
+setOption EnableTelemetry $On
+option InvertHorizontalRotation
+    setting $Off
+        prop $ConfigGroup InvertHorizontalRotation 0
+    setting $On
+        prop $ConfigGroup InvertHorizontalRotation 1
+end
+setOption InvertHorizontalRotation $Off
+option InvertVerticalRotation
+    setting $Off
+        prop $ConfigGroup InvertVerticalRotation 0
+    setting $On
+        prop $ConfigGroup InvertVerticalRotation 1
+end
+setOption InvertVerticalRotation $Off
+option AdvancedCamera
+    setting $Off
+        prop $ConfigGroup AdvancedCamera 0
+    setting $On
+        prop $ConfigGroup AdvancedCamera 1
+end
+setOption AdvancedCamera $Off
+option FPInvertHorizontalRotation
+    setting $Off
+        prop $ConfigGroup FPInvertHorizontalRotation 0
+    setting $On
+        prop $ConfigGroup FPInvertHorizontalRotation 1
+end
+setOption FPInvertHorizontalRotation $Off
+option FPInvertVerticalRotation
+    setting $Off
+        prop $ConfigGroup FPInvertVerticalRotation 0
+    setting $On
+        prop $ConfigGroup FPInvertVerticalRotation 1
+end
+setOption FPInvertVerticalRotation $Off
+option FPDisableCameraBob
+    setting $Off
+        prop $ConfigGroup FPDisableCameraBob 0
+    setting $On
+        prop $ConfigGroup FPDisableCameraBob 1
+end
+setOption FPDisableCameraBob $Off
+option CameraSpeed
+	integer 100
+		prop $ConfigGroup CameraSpeed 100
+end
+setOption CameraSpeed 100
+option FPCameraSpeed
+	integer 100
+		prop $ConfigGroup FPCameraSpeed 100
+end
+setOption FPCameraSpeed 100
+option CursorSpeed
+	integer 100
+		prop $ConfigGroup CursorSpeed 100
+end
+setOption CursorSpeed 100
+option CursorAcceleration
+	integer 100
+		prop $ConfigGroup CursorAcceleration 100
+end
+setOption CursorAcceleration 100
+option CursorScale
+	integer 100
+		prop $ConfigGroup CursorScale 100
+end
+setOption CursorScale 100
+option ScreenshotPostUI
+    setting $Off
+        prop $ConfigGroup ScreenshotPostUI 0
+    setting $On
+        prop $ConfigGroup ScreenshotPostUI 1
+end
+setOption ScreenshotPostUI $Off
+seti VidSizeLow 0
+seti VidSizeMedium 1
+seti VidSizeLarge 2
+option VideoCaptureSize
+    setting $VidSizeLow
+        prop $ConfigGroup VideoCaptureSize 0
+    setting $VidSizeMedium
+        prop $ConfigGroup VideoCaptureSize 1
+    setting $VidSizeLarge
+        prop $ConfigGroup VideoCaptureSize 2
+end
+setOption VideoCaptureSize $VidSizeMedium
+seti VidQualityLow 0
+seti VidQualityMedium 1
+seti VidQualityHigh 2
+seti VidQualityUncompressed 3
+option VideoCaptureQuality
+    setting $VidQualityLow
+        prop $ConfigGroup VideoCaptureQuality 0
+    setting $VidQualityMedium
+        prop $ConfigGroup VideoCaptureQuality 1
+    setting $VidQualityHigh
+        prop $ConfigGroup VideoCaptureQuality 2
+    setting $VidQualityUncompressed
+        prop $ConfigGroup VideoCaptureQuality 3
+end
+setOption VideoCaptureQuality $VidQualityHigh
+seti VidSoundDisabled 0
+seti VidSoundEnabled 1
+option VideoCaptureSound
+    setting $VidSoundDisabled
+        prop $ConfigGroup VideoCaptureSound 0
+    setting $VidSoundEnabled
+        prop $ConfigGroup VideoCaptureSound 1
+end
+setOption VideoCaptureSound $VidSoundEnabled
+option VideoCaptureTime
+    integer 0
+        prop $ConfigGroup VideoCaptureTime 0
+end
+setOption VideoCaptureTime 0
+seti VidHideUIDisable 0
+seti VidHideUIEnable 1
+option VideoCaptureHideUI
+    setting $VidHideUIDisable
+        prop $ConfigGroup VideoCaptureHideUI 0
+    setting $VidHideUIEnable
+        prop $ConfigGroup VideoCaptureHideUI 1
+end
+setOption VideoCaptureHideUI $VidHideUIEnable
+seti AutonomyLevelDisabled 0
+seti AutonomyLevelLimited 1
+seti AutonomyLevelMedium 2
+seti AutonomyLevelFull 3
+option AutonomyHousehold
+    setting $AutonomyLevelLimited
+        prop $ConfigGroup AutonomyHousehold 1
+    setting $AutonomyLevelFull
+        prop $ConfigGroup AutonomyHousehold 3
+end
+setOption AutonomyHousehold $AutonomyLevelFull
+option AutonomyDisabledForActiveSim
+    setting $Off
+        prop $ConfigGroup AutonomyDisabledForActiveSim 0
+    setting $On
+        prop $ConfigGroup AutonomyDisabledForActiveSim 1
+end
+setOption AutonomyDisabledForActiveSim $Off
+seti SimLifeSpanShort 0
+seti SimLifeSpanNormal 1
+seti SimLifeSpanLong 2
+option SimsSetAgeSpeed
+    setting $SimLifeSpanShort
+        prop $ConfigGroup SimsSetAgeSpeed 0
+    setting $SimLifeSpanNormal
+        prop $ConfigGroup SimsSetAgeSpeed 1
+    setting $SimLifeSpanLong
+        prop $ConfigGroup SimsSetAgeSpeed 2
+end
+setOption SimsSetAgeSpeed $SimLifeSpanNormal
+seti SimAgeDisabled 0
+seti SimAgeEnabled 1
+seti SimActiveFamilyEnabled 2
+option SimsSetAgingEnabled
+    setting $SimAgeDisabled
+        prop $ConfigGroup SimAgeDisabled 0
+    setting $SimAgeEnabled
+        prop $ConfigGroup SimAgeEnabled 1
+    setting $SimActiveFamilyEnabled
+        prop $ConfigGroup SimActiveFamilyEnabled 2
+end
+setOption SimsSetAgingEnabled $SimActiveFamilyEnabled
+option TradSocialMenuEnabled
+    setting $Off
+        prop $ConfigGroup TradSocialMenuEnabled 0
+    setting $On
+        prop $ConfigGroup TradSocialMenuEnabled 1
+end
+setOption TradSocialMenuEnabled $Off
+option MemoriesHelperEnabled
+    setting $Off
+        prop $ConfigGroup MemoriesHelperEnabled 0
+    setting $On
+        prop $ConfigGroup MemoriesHelperEnabled 1
+end
+setOption MemoriesHelperEnabled $On
+option AutoAgeUnplayed
+    setting $Off
+        prop $ConfigGroup AutoAgeUnplayed 0
+    setting $On
+        prop $ConfigGroup AutoAgeUnplayed 1
+end
+setOption AutoAgeUnplayed $On
+option NPCReplacement
+    setting $Off
+        prop $ConfigGroup NPCReplacement 0
+    setting $On
+        prop $ConfigGroup NPCReplacement 1
+end
+setOption NPCReplacement $On
+option DeathInventoryHandling
+    setting $Off
+        prop $ConfigGroup DeathInventoryHandling 0
+    setting $On
+        prop $ConfigGroup DeathInventoryHandling 1
+end
+setOption DeathInventoryHandling $Off
+option TutorialEnabled
+    setting $Off
+        prop $ConfigGroup TutorialEnabled 0
+    setting $On
+        prop $ConfigGroup TutorialEnabled 1
+end
+setOption TutorialEnabled $On
+option ShowPCCheatSheet
+    setting $Off
+        prop $ConfigGroup ShowPCCheatSheet 0
+    setting $On
+        prop $ConfigGroup ShowPCCheatSheet 1
+end
+setOption ShowPCCheatSheet $Off
+seti MaxProtectedSimsUnlimited        3
+seti MaxProtectedSimsUnlimitedCount   0
+seti MaxProtectedSimsHigh             2
+seti MaxProtectedSimsHighCount        200
+seti MaxProtectedSimsMedium           1
+seti MaxProtectedSimsMediumCount      150
+seti MaxProtectedSimsLow              0
+seti MaxProtectedSimsLowCount         80
+option MaxProtectedSims
+    setting $MaxProtectedSimsLow
+        prop $ConfigGroup MaxProtectedSimCount $MaxProtectedSimsLowCount
+    setting $MaxProtectedSimsMedium
+        prop $ConfigGroup MaxProtectedSimCount $MaxProtectedSimsMediumCount
+    setting $MaxProtectedSimsHigh
+        prop $ConfigGroup MaxProtectedSimCount $MaxProtectedSimsHighCount
+    setting $MaxProtectedSimsUnlimited
+        prop $ConfigGroup MaxProtectedSimCount $MaxProtectedSimsUnlimitedCount
+end
+seti SeasonLengthNormal 0
+seti SeasonLengthLong 1
+seti SeasonLengthVeryLong 2
+option SeasonLength
+	setting $SeasonLengthNormal
+		prop $ConfigGroup SeasonLengthNormal 0
+	setting $SeasonLengthLong
+		prop $ConfigGroup SeasonLengthLong 1
+	setting $SeasonLengthVeryLong
+		prop $ConfigGroup SeasonLengthVeryLong 2
+end
+setOption SeasonLength $SeasonLengthNormal
+seti WeatherEnabled 0
+seti WeatherStormsDisabled 1
+seti WeatherDisabled 2
+option RainOptions
+	setting $WeatherEnabled
+		prop $ConfigGroup WeatherEnabled 0
+	setting $WeatherStormsDisabled
+		prop $ConfigGroup WeatherStormsDisabled 1
+	setting $WeatherDisabled
+		prop $ConfigGroup WeatherDisabled 2
+end
+setOption RainOptions $WeatherEnabled
+option SnowOptions
+	setting $WeatherEnabled
+		prop $ConfigGroup WeatherEnabled 0
+	setting $WeatherStormsDisabled
+		prop $ConfigGroup WeatherStormsDisabled 1
+	setting $WeatherDisabled
+		prop $ConfigGroup WeatherDisabled 2
+end
+setOption SnowOptions $WeatherEnabled
+option TemperatureEffects
+    setting $Off
+        prop $ConfigGroup TemperatureEffects 0
+    setting $On
+        prop $ConfigGroup TemperatureEffects 1
+end
+setOption TemperatureEffects $On
+seti LunarCycleLength2Day 0
+seti LunarCycleLength4Day 1
+seti LunarCycleLength8Day 2
+seti LunarCycleLength16Day 3
+seti LunarCycleLength24Day 4
+option LunarCycleLength
+    setting $LunarCycleLength2Day
+        prop $ConfigGroup LunarCycleLength2Day 0
+    setting $LunarCycleLength4Day
+        prop $ConfigGroup LunarCycleLength4Day 1
+    setting $LunarCycleLength8Day
+        prop $ConfigGroup LunarCycleLength8Day 2
+    setting $LunarCycleLength16Day
+        prop $ConfigGroup LunarCycleLength16Day 3
+    setting $LunarCycleLength24Day
+        prop $ConfigGroup LunarCycleLength24Day 4
+end
+setOption LunarCycleLength $LunarCycleLength8Day
+seti LunarPhaseLockNewMoon 0
+seti LunarPhaseLockWaxingCrescent 1
+seti LunarPhaseLocFirstQuarter 2
+seti LunarPhaseLockWaxingGibbous 3
+seti LunarPhaseLockFullMoon 4
+seti LunarPhaseLockWaningGibbous 5
+seti LunarPhaseLockThirdQuarter 6
+seti LunarPhaseLockWaningCrescent 7
+seti LunarPhaseLockDisabled 8
+option LunarPhaseLock
+    setting $LunarPhaseLockNewMoon
+        prop $ConfigGroup LunarPhaseLockNewMoon 0
+    setting $LunarPhaseLockWaxingCrescent
+        prop $ConfigGroup LunarPhaseLockWaxingCrescent 1
+    setting $LunarPhaseLocFirstQuarter
+        prop $ConfigGroup LunarPhaseLocFirstQuarter 2
+    setting $LunarPhaseLockWaxingGibbous
+        prop $ConfigGroup LunarPhaseLockWaxingGibbous 3
+    setting $LunarPhaseLockFullMoon
+        prop $ConfigGroup LunarPhaseLockFullMoon 4
+    setting $LunarPhaseLockWaningGibbous
+        prop $ConfigGroup LunarPhaseLockWaningGibbous 5
+    setting $LunarPhaseLockThirdQuarter
+        prop $ConfigGroup LunarPhaseLockThirdQuarter 6
+    setting $LunarPhaseLockWaningCrescent
+        prop $ConfigGroup LunarPhaseLockWaningCrescent 7
+    setting $LunarPhaseLockDisabled
+        prop $ConfigGroup LunarPhaseLockDisabled 8
+end
+setOption LunarPhaseLock $LunarPhaseLockDisabled
+option DisableLunarEffects
+    setting $Off
+        prop $ConfigGroup DisableLunarEffects 0
+    setting $On
+        prop $ConfigGroup DisableLunarEffects 1
+end
+setOption DisableLunarEffects $On
+option FameStartSimsOptedOut
+    setting $Off
+        prop $ConfigGroup FameStartSimsOptedOut 0
+    setting $On
+        prop $ConfigGroup FameStartSimsOptedOut 1
+end
+setOption FameStartSimsOptedOut $Off
+option Acne
+    setting $Off
+        prop $ConfigGroup Acne 0
+    setting $On
+        prop $ConfigGroup Acne 1
+end
+setOption Acne $On
+option WhimSystem
+    setting $Off
+        prop $ConfigGroup WhimSystem 0
+    setting $On
+        prop $ConfigGroup WhimSystem 1
+end
+setOption WhimSystem $On
+option SelfDiscovery
+    setting $Off
+        prop $ConfigGroup SelfDiscovery 0
+    setting $On
+        prop $ConfigGroup SelfDiscovery 1
+end
+setOption SelfDiscovery $On
+option CareerLayOff
+    setting $Off
+        prop $ConfigGroup CareerLayOff 0
+    setting $On
+        prop $ConfigGroup CareerLayOff 1
+end
+setOption CareerLayOff $On
+option ShowModListStartup
+    setting $Off
+        prop $ConfigGroup ShowModListStartup 0
+    setting $On
+        prop $ConfigGroup ShowModListStartup 1
+end
+setOption ShowModListStartup $On
+option ModsDisabled
+    setting $Off
+        prop $ConfigGroup ModsDisabled 0
+    setting $On
+        prop $ConfigGroup ModsDisabled 1
+end
+setOption ModsDisabled $Off
+option ScriptModsEnabled
+    setting $Off
+        prop $ConfigGroup ScriptModsEnabled 0
+    setting $On
+        prop $ConfigGroup ScriptModsEnabled 1
+end
+setOption ScriptModsEnabled $Off
+option ShowOnlineNotifications
+    setting $Off
+        prop $ConfigGroup ShowOnlineNotifications 0
+    setting $On
+        prop $ConfigGroup ShowOnlineNotifications 1
+end
+setOption ShowOnlineNotifications $On
+option AutoReconnect
+    setting $Off
+        prop $ConfigGroup AutoReconnect 0
+    setting $On
+        prop $ConfigGroup AutoReconnect 1
+end
+setOption AutoReconnect $On
+option OnlineAccess
+    setting $Off
+        prop $ConfigGroup OnlineAccess 0
+    setting $On
+        prop $ConfigGroup OnlineAccess 1
+end
+setOption OnlineAccess $On
+option DisableComments
+    setting $Off
+        prop $ConfigGroup DisableComments 0
+    setting $On
+        prop $ConfigGroup DisableComments 1
+end
+setOption DisableComments $Off
+option AnimaticPack
+	integer 1000
+		prop $ConfigGroup AnimaticPack 1000
+end
+setOption AnimaticPack 1000
+option SurveysEnabled
+    setting $Off
+        prop $ConfigGroup SurveysEnabled 0
+    setting $On
+        prop $ConfigGroup SurveysEnabled 1
+end
+setOption SurveysEnabled $On
+option MuteTutorialNarration
+    setting $Off
+        prop $ConfigGroup MuteTutorialNarration 0
+    setting $On
+        prop $ConfigGroup MuteTutorialNarration 1
+end
+setOption MuteTutorialNarration $Off
+option EnableFTUETutorialStart
+    setting $Off
+        prop $ConfigGroup EnableFTUETutorialStart 0
+    setting $On
+        prop $ConfigGroup EnableFTUETutorialStart 1
+end
+setOption EnableFTUETutorialStart $On
+option GuidanceAutoEnabled
+    setting $Off
+        prop $ConfigGroup GuidanceAutoEnabled 0
+    setting $On
+        prop $ConfigGroup GuidanceAutoEnabled 1
+end
+setOption GuidanceAutoEnabled $On
+option GuidanceEnabled
+    setting $Off
+        prop $ConfigGroup GuidanceEnabled 0
+    setting $On
+        prop $ConfigGroup GuidanceEnabled 1
+end
+setOption GuidanceEnabled $On
+option PackGuidanceEnabled
+    setting $Off
+        prop $ConfigGroup PackGuidanceEnabled 0
+    setting $On
+        prop $ConfigGroup PackGuidanceEnabled 1
+end
+setOption PackGuidanceEnabled $Off
+seti GuidancePackBaseGame 0
+seti GuidancePackEP15 1
+seti GuidancePackEP20 2
+option GuidancePack
+    setting $GuidancePackBaseGame
+        prop $ConfigGroup GuidancePack $GuidancePackBaseGame
+    setting $GuidancePackEP15
+        prop $ConfigGroup GuidancePack $GuidancePackEP15
+    setting $GuidancePackEP20
+        prop $ConfigGroup GuidancePack $GuidancePackEP20
+end
+setOption GuidancePack $GuidancePackBaseGame
+option AutomaticDownloads
+    setting $Off
+        prop $ConfigGroup AutomaticDownloads 0
+    setting $On
+        prop $ConfigGroup AutomaticDownloads 1
+end
+setOption AutomaticDownloads $On
+seti CDSPollFrequencyNever      0
+seti CDSPollFrequencyStartup    1
+seti CDSPollFrequency30Mins     2
+seti CDSPollFrequency1Hour      3
+option CDSPollFrequency
+    setting $CDSPollFrequencyNever
+        prop $ConfigGroup CDSPollFrequency $CDSPollFrequencyNever
+    setting $CDSPollFrequencyStartup
+        prop $ConfigGroup CDSPollFrequency $CDSPollFrequencyStartup
+    setting $CDSPollFrequency30Mins
+        prop $ConfigGroup CDSPollFrequency $CDSPollFrequency30Mins
+    setting $CDSPollFrequency1Hour
+        prop $ConfigGroup CDSPollFrequency $CDSPollFrequency1Hour
+end
+setOption CDSPollFrequency $CDSPollFrequency1Hour
+option CDSAutomaticUpdatesUnderAge
+    setting $Off
+        prop $ConfigGroup CDSAutomaticUpdatesUnderAge 0
+    setting $On
+        prop $ConfigGroup CDSAutomaticUpdatesUnderAge 1
+end
+setOption CDSAutomaticUpdatesUnderAge $Off
+option RestrictNPCWerewolves
+    setting $Off
+        prop $ConfigGroup RestrictNPCWerewolves 0
+    setting $On
+        prop $ConfigGroup RestrictNPCWerewolves 1
+end
+setOption RestrictNPCWerewolves $Off
+option RestrictNPCFairies
+    setting $Off
+        prop $ConfigGroup RestrictNPCFairies 0
+    setting $On
+        prop $ConfigGroup RestrictNPCFairies 1
+end
+setOption RestrictNPCFairies $Off
+option BalanceSystemEnabled
+    setting $Off
+        prop $ConfigGroup BalanceSystemEnabled 0
+    setting $On
+        prop $ConfigGroup BalanceSystemEnabled 1
+end
+setOption BalanceSystemEnabled $On
+option LuckEnabled
+    setting $Off
+        prop $ConfigGroup LuckEnabled 0
+    setting $On
+        prop $ConfigGroup LuckEnabled 1
+end
+setOption LuckEnabled $On
+option AilmentsEnabled
+    setting $Off
+        prop $ConfigGroup AilmentsEnabled 0
+    setting $On
+        prop $ConfigGroup AilmentsEnabled 1
+end
+setOption AilmentsEnabled $On
+option PivotalMomentsEnabled
+    setting $Off
+        prop $ConfigGroup PivotalMomentsEnabled 0
+    setting $On
+        prop $ConfigGroup PivotalMomentsEnabled 1
+end
+setOption PivotalMomentsEnabled $On
+option MultiUnitEventsEnable
+    setting $Off
+        prop $ConfigGroup MultiUnitEventsEnable 0
+    setting $On
+        prop $ConfigGroup MultiUnitEventsEnable 1
+end
+setOption MultiUnitEventsEnable $On
+option MultiUnitHiddenByDefault
+    setting $Off
+        prop $ConfigGroup MultiUnitHiddenByDefault 0
+    setting $On
+        prop $ConfigGroup MultiUnitHiddenByDefault 1
+end
+setOption MultiUnitHiddenByDefault $On
+option MatchmakingGallerySimsEnable
+    setting $Off
+        prop $ConfigGroup MatchmakingGallerySimsEnable 0
+    setting $On
+        prop $ConfigGroup MatchmakingGallerySimsEnable 1
+end
+setOption MatchmakingGallerySimsEnable $On
+option MatchmakingGallerySimsFavoritesOnlyEnable
+    setting $Off
+        prop $ConfigGroup MatchmakingGallerySimsFavoritesOnlyEnable 0
+    setting $On
+        prop $ConfigGroup MatchmakingGallerySimsFavoritesOnlyEnable 1
+end
+setOption MatchmakingGallerySimsFavoritesOnlyEnable $Off
+option MatchmakingOccultSimsEnable
+    setting $Off
+        prop $ConfigGroup MatchmakingOccultSimsEnable 0
+    setting $On
+        prop $ConfigGroup MatchmakingOccultSimsEnable 1
+end
+setOption MatchmakingOccultSimsEnable $On
+option SmallBusinessEventsEnable
+    setting $Off
+        prop $ConfigGroup SmallBusinessEventsEnable 0
+    setting $On
+        prop $ConfigGroup SmallBusinessEventsEnable 1
+end
+setOption SmallBusinessEventsEnable $On
+option NPCBlackmailSystemEnabled
+    setting $Off
+        prop $ConfigGroup NPCBlackmailSystemEnabled 0
+    setting $On
+        prop $ConfigGroup NPCBlackmailSystemEnabled 1
+end
+set NPCBlackmailSystemEnabled $On
+option ScandalSystemEnabled
+    setting $Off
+        prop $ConfigGroup ScandalSystemEnabled 0
+    setting $On
+        prop $ConfigGroup ScandalSystemEnabled 1
+end
+set ScandalSystemEnabled $On
+option NPCAutonomyFriendly
+    setting $Off
+        prop $ConfigGroup NPCAutonomyFriendly 0
+    setting $On
+        prop $ConfigGroup NPCAutonomyFriendly 1
+end
+set NPCAutonomyFriendly $On
+option NPCAutonomyRomantic
+    setting $Off
+        prop $ConfigGroup NPCAutonomyRomantic 0
+    setting $On
+        prop $ConfigGroup NPCAutonomyRomantic 1
+end
+set NPCAutonomyRomantic $On
+option NPCAutonomyBreakups
+    setting $Off
+        prop $ConfigGroup NPCAutonomyBreakups 0
+    setting $On
+        prop $ConfigGroup NPCAutonomyBreakups 1
+end
+set NPCAutonomyBreakups $On
+seti FeaturePreviewBuildAuto       0
+seti FeaturePreviewBuildDisabled   1
+seti FeaturePreviewBuildEnabled    2
+option FeaturePreviewBuild
+    setting $FeaturePreviewBuildDisabled
+        prop $ConfigGroup FeaturePreviewBuild $FeaturePreviewBuildDisabled
+    setting $FeaturePreviewBuildEnabled
+        prop $ConfigGroup FeaturePreviewBuild $FeaturePreviewBuildEnabled
+    setting $FeaturePreviewBuildAuto
+        prop $ConfigGroup FeaturePreviewBuild $FeaturePreviewBuildAuto
+end
+setOption FeaturePreviewBuild $FeaturePreviewBuildAuto

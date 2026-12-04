@@ -1,0 +1,901 @@
+log "Parsing configuration script"
+set ConfigGroup Config
+include "Ts4CommonRules.sgr"
+seti cpuCutoffLow 2500
+seti cpuCutoffMed 2900
+seti cpuCutoffHigh 3700
+seti adjustedCPU $cpuSpeed
+setb cpuAMD false
+setb cpuIntel false
+setb pentium4 false
+if ($isMac)
+    setb cpuIntel true
+    seti cpuCutoffLow 2300
+    seti cpuCutoffMed 2700
+    seti cpuCutoffHigh 3600
+else
+    if (match("${cpu}", "*AuthenticAMD*"))
+        setb cpuAMD true
+        seti cpuCutoffLow 2200
+        seti cpuCutoffMed 2600
+        seti cpuCutoffHigh 3400
+    endif
+    if (match("${cpu}", "*GenuineIntel*"))
+        setb cpuIntel true
+        seti cpuCutoffLow 2300
+        seti cpuCutoffMed 2700
+        seti cpuCutoffHigh 3600
+    endif
+    if ( match("${cpu}", "GenuineIntel") and ($cpuFamily == 15) and ($cpuModel >= 0) and ($cpuModel <= 6))
+        setb pentium4 true
+    endif
+endif
+if ($cpuCount >= 4)
+    if ($pentium4)
+        seti adjustedCPU (round($adjustedCPU * 1.3))
+    else
+        seti adjustedCPU (round($adjustedCPU * 1.5))
+    endif
+elseif ($cpuCount >= 2)
+    if ($pentium4)
+        seti adjustedCPU (round($adjustedCPU * 1.1667))
+    else
+        seti adjustedCPU (round($adjustedCPU * 1.3334))
+    endif
+else
+    seti adjustedCPU (round($adjustedCPU * 1))
+endif
+if ($isMac == 0)
+    if ($osMajorVersion >= 6)
+        seti adjustedCPU (($adjustedCPU)-(200))
+    endif
+endif
+if ($adjustedCPU <= $cpuCutoffLow)
+    seti cpuLevel $cpuLevelLow
+elseif ($adjustedCPU <= $cpuCutoffMed)
+    seti cpuLevel $cpuLevelMedium
+elseif ($adjustedCPU <= $cpuCutoffHigh)
+    seti cpuLevel $cpuLevelHigh
+else
+    seti cpuLevel $cpuLevelUber
+endif
+if ($cpuCount > 2)
+    seti threadLevel $threadLevelHigh
+    setProp $ConfigGroup RenderD3DThreadingEnabled true
+    setProp $ConfigGroup RenderMultithreadingEnabled true
+elseif ($hyperthreading > 0)
+    seti threadLevel $threadLevelMedium
+else
+    seti threadLevel $threadLevelLow
+endif
+seti resolutionHigh         (1920 * 1200)
+seti resolutionMedium       (1600 * 900)
+seti resolutionLow          (1024 * 768)
+seti resolutionLevel $resolutionHigh
+seti cardLevelUber          5
+seti cardLevelHigh          4
+seti cardLevelMedium        3
+seti cardLevelLowmedium     2
+seti cardLevelLow           1
+seti cardLevel     $cardLevelUber
+sinclude "${graphicsCardsSgrOverridePath}"
+include "${graphicsCardsSgrPath}"
+if (match("${cardVendor}", "NVIDIA"))
+    setProp $ConfigGroup RenderShadowMode 2
+    setProp $ConfigGroup ShadowMapAllowNullColor 1
+elseif (match("${cardVendor}", "ATI"))
+    if ($isMac)
+        setProp $ConfigGroup RenderShadowMode 2
+    else
+        setProp $ConfigGroup RenderShadowMode 3
+        setProp $ConfigGroup ShadowMapForceDF16Available 1
+    endif
+    if ($osMajorVersion >= 6 and versionLessThan("7.14.0010.0630", "${driverVersion}") and not versionLessThan("7.14.0010.0636", "${driverVersion}"))
+        setProp $ConfigGroup ReportOldGraphicsDriver 1
+    endif
+    if ($isMac)
+        seti gpumemAdjust -64
+    endif
+elseif (match("${cardVendor}", "Intel"))
+    setProp $ConfigGroup ShadowColorFormatWorkaround true
+    setProp $ConfigGroup RenderShadowMode 2
+    setProp $ConfigGroup ShadowMapAllowNullColor 1
+    setProp $ConfigGroup EnableSoftwareSkinning true
+endif
+seti gpumemLevelUber         4
+seti gpumemLevelHigh         3
+seti gpumemLevelMedium       2
+seti gpumemLevelLow          1
+seti gpumemLevel $gpumemLevelUber
+seti adjustedTextureMemory ($textureMemory+$gpumemAdjust)
+if ($adjustedTextureMemory < 240)
+    seti gpumemLevel $gpumemLevelLow
+elseif ($adjustedTextureMemory < 480)
+    seti gpumemLevel $gpumemLevelMedium
+elseif ($adjustedTextureMemory < 960)
+    seti gpumemLevel $gpumemLevelHigh
+endif
+seti ramLevelUber         4
+seti ramLevelHigh         3
+seti ramLevelMedium       2
+seti ramLevelLow          1
+if ($osMajorVersion >= 6)
+     seti adjustedMemory (($memory)-(512))
+else
+     seti adjustedMemory $memory
+endif
+if($adjustedMemory <= 1840)
+    seti ramLevel $ramLevelLow
+elseif($adjustedMemory < 2760)
+    seti ramLevel $ramLevelMedium
+elseif($adjustedMemory < 4608)
+    seti ramLevel $ramLevelHigh
+else
+    seti ramLevel $ramLevelUber
+endif
+seti vMemoryLevelHigh    3
+seti vMemoryLevelMedium  2
+seti vMemoryLevelLow     1
+if ($virtualMemory > 4096)
+    seti vMemoryLevel $vMemoryLevelHigh
+elseif ($virtualMemory > 2048)
+    seti vMemoryLevel $vMemoryLevelMedium
+else
+    seti vMemoryLevel $vMemoryLevelLow
+endif
+if ($forcedCardLevel > 0)
+  seti cardLevel $forcedCardLevel
+endif
+if ($forcedCpuLevel > 0)
+  seti cpuLevel $forcedCpuLevel
+endif
+if ($cardLevel <= $cardLevelLow)
+    setProp $ConfigGroup IsMinSpec true
+endif
+option LightingQuality
+    setting $Low
+		prop $ConfigGroup NumberCascadeLevels 1
+        prop $ConfigGroup ShadowMapSize 1024
+        prop $ConfigGroup RenderShadowsEnabled false
+        prop $ConfigGroup ShadowDecalEnabled false
+        prop $ConfigGroup LowDetailLightmaps true
+        prop $ConfigGroup HighRezTranslucency false
+        prop $ConfigGroup SsaoEnabled false
+        prop $ConfigGroup NormalMappingEnabled false
+        prop $ConfigGroup VolumetricLightScattering false
+        prop $ConfigGroup DofEnabled false
+        prop $ConfigGroup RenderExternalDropShadows true
+        prop $ConfigGroup InteriorSunShadows false
+    setting $Medium
+        prop $ConfigGroup NumberCascadeLevels 1
+        prop $ConfigGroup ShadowMapSize 1024
+        prop $ConfigGroup RenderShadowsEnabled true
+        prop $ConfigGroup ShadowDecalEnabled true
+        prop $ConfigGroup LowDetailLightmaps false
+        prop $ConfigGroup HighRezTranslucency false
+        prop $ConfigGroup SsaoEnabled true
+        prop $ConfigGroup NormalMappingEnabled true
+        prop $ConfigGroup VolumetricLightScattering true
+        prop $ConfigGroup DofEnabled true
+        prop $ConfigGroup RenderExternalDropShadows false
+        prop $ConfigGroup InteriorSunShadows false
+    setting $High
+        prop $ConfigGroup NumberCascadeLevels 3
+        prop $ConfigGroup ShadowMapSize 1024
+        prop $ConfigGroup RenderShadowsEnabled true
+        prop $ConfigGroup ShadowDecalEnabled true
+        prop $ConfigGroup LowDetailLightmaps false
+        prop $ConfigGroup HighRezTranslucency true
+        prop $ConfigGroup SsaoEnabled true
+        prop $ConfigGroup NormalMappingEnabled true
+        prop $ConfigGroup VolumetricLightScattering true
+        prop $ConfigGroup DofEnabled true
+        prop $ConfigGroup RenderExternalDropShadows false
+        prop $ConfigGroup InteriorSunShadows false
+    setting $VeryHigh
+        prop $ConfigGroup NumberCascadeLevels 3
+        prop $ConfigGroup ShadowMapSize 2048
+        prop $ConfigGroup RenderShadowsEnabled true
+        prop $ConfigGroup ShadowDecalEnabled true
+        prop $ConfigGroup LowDetailLightmaps false
+        prop $ConfigGroup HighRezTranslucency true
+        prop $ConfigGroup SsaoEnabled true
+        prop $ConfigGroup NormalMappingEnabled true
+        prop $ConfigGroup VolumetricLightScattering true
+        prop $ConfigGroup DofEnabled true
+        prop $ConfigGroup RenderExternalDropShadows false
+        prop $ConfigGroup InteriorSunShadows true
+end
+option GeneralReflections
+    setting $Off
+        prop $ConfigGroup WaterReflectionDetail 0
+        prop $ConfigGroup WaterReflectionAreaThresholdLot 1000
+        prop $ConfigGroup WaterReflectionAreaThresholdWorld 1000
+        prop $ConfigGroup RenderReflectionsEnabled false
+        prop $ConfigGroup MirrorFadeRadiusThreshold 1.0f
+        prop $ConfigGroup InteriorMirrorFarPlane 1.0f
+        prop $ConfigGroup ExteriorMirrorFarPlane 1.0f
+    setting $Low
+        prop $ConfigGroup WaterReflectionDetail 0
+        prop $ConfigGroup WaterReflectionAreaThresholdLot 1000
+        prop $ConfigGroup WaterReflectionAreaThresholdWorld 1000
+        prop $ConfigGroup RenderReflectionsEnabled true
+        prop $ConfigGroup MirrorFadeRadiusThreshold 1.1f
+        prop $ConfigGroup InteriorMirrorFarPlane 10.0f
+        prop $ConfigGroup ExteriorMirrorFarPlane 70.0f
+    setting $Medium
+        prop $ConfigGroup WaterReflectionDetail 1
+        prop $ConfigGroup WaterReflectionAreaThresholdLot 250
+        prop $ConfigGroup WaterReflectionAreaThresholdWorld 350
+        prop $ConfigGroup RenderReflectionsEnabled true
+        prop $ConfigGroup MirrorFadeRadiusThreshold 1.3f
+        prop $ConfigGroup InteriorMirrorFarPlane 15.0f
+        prop $ConfigGroup ExteriorMirrorFarPlane 100.0f
+    setting $High
+        prop $ConfigGroup WaterReflectionDetail 2
+        prop $ConfigGroup WaterReflectionAreaThresholdLot 50
+        prop $ConfigGroup WaterReflectionAreaThresholdWorld 75
+        prop $ConfigGroup RenderReflectionsEnabled true
+        prop $ConfigGroup MirrorFadeRadiusThreshold 1.3f
+        prop $ConfigGroup InteriorMirrorFarPlane 75.0f
+        prop $ConfigGroup ExteriorMirrorFarPlane 150.0f
+end
+setProp $ConfigGroup FreePhysicalMemoryThresholdMB 100
+option ObjectQuality
+    setting $Low
+        prop $ConfigGroup DropTexMipsOnLoad     1
+        prop $ConfigGroup MipDiscardHintAggressive 2
+        prop $ConfigGroup MipDiscardHintAboveNormal 1
+        prop $ConfigGroup MipDiscardHintNormal 0
+        prop $ConfigGroup MipDiscardHintConservative -1
+        prop $ConfigGroup TextureSizeThreshold  0
+        prop $ConfigGroup TrilinearEnabled  false
+        prop $ConfigGroup AnisoEnabled  false
+        prop $ConfigGroup ForceActiveLotObjectsToHighLOD false
+        prop $ConfigGroup RenderHideNonActiveFloorObjects true
+        prop $ConfigGroup EnableOpaqueWindow true
+        prop $ConfigGroup EnableCutoutRemoval true
+        prop $ConfigGroup EnableSimpleWallCorners true
+        prop $ConfigGroup EnableSimpleLotTerrain true
+        prop $ConfigGroup EnableRoofPeakRemoval true
+        prop $ConfigGroup EnableTrimDecorationRemoval true
+        prop $ConfigGroup EnableZeroThicknessWalls true
+        prop $ConfigGroup EnableMergedTrimModels true
+        prop $ConfigGroup EnabledDropNeighborLotNormalMaps false
+        prop $ConfigGroup ModularModelLODActive 1
+        prop $ConfigGroup ModularModelLODInactive 2
+        prop $ConfigGroup ModelLODRangeTier 2
+        prop $ConfigGroup NormalMapDistanceDropScale 2
+        if (not $isLiveEdit)
+            prop $ConfigGroup ObjectLODBias "4.0"
+        endif
+        prop $ConfigGroup RenderFadeTuning minspec
+    setting $Medium
+        prop $ConfigGroup DropTexMipsOnLoad 1
+        prop $ConfigGroup MipDiscardHintAggressive 1
+        prop $ConfigGroup MipDiscardHintAboveNormal 1
+        prop $ConfigGroup MipDiscardHintNormal 0
+        prop $ConfigGroup MipDiscardHintConservative -1
+        prop $ConfigGroup TextureSizeThreshold  512
+        prop $ConfigGroup TrilinearEnabled  false
+        prop $ConfigGroup AnisoEnabled  false
+        prop $ConfigGroup ForceActiveLotObjectsToHighLOD true
+        prop $ConfigGroup RenderHideNonActiveFloorObjects false
+        prop $ConfigGroup EnableOpaqueWindow false
+        prop $ConfigGroup EnableCutoutRemoval false
+        prop $ConfigGroup EnableSimpleWallCorners false
+        prop $ConfigGroup EnableSimpleLotTerrain false
+        prop $ConfigGroup EnableRoofPeakRemoval false
+        prop $ConfigGroup EnableTrimDecorationRemoval true
+        prop $ConfigGroup EnableZeroThicknessWalls false
+        prop $ConfigGroup EnableMergedTrimModels true
+        prop $ConfigGroup EnabledDropNeighborLotNormalMaps false
+        prop $ConfigGroup ModularModelLODActive 0
+        prop $ConfigGroup ModularModelLODInactive 1
+        prop $ConfigGroup ModelLODRangeTier 1
+        prop $ConfigGroup NormalMapDistanceDropScale 2
+        if (not $isLiveEdit)
+            prop $ConfigGroup ObjectLODBias "1.0"
+        endif
+        prop $ConfigGroup RenderFadeTuning default
+    setting $High
+        prop $ConfigGroup DropTexMipsOnLoad 0
+        prop $ConfigGroup MipDiscardHintAggressive 3
+        prop $ConfigGroup MipDiscardHintAboveNormal 2
+        prop $ConfigGroup MipDiscardHintNormal 1
+        prop $ConfigGroup MipDiscardHintConservative 0
+        prop $ConfigGroup TextureSizeThreshold  1024
+        prop $ConfigGroup TrilinearEnabled  true
+        prop $ConfigGroup AnisoEnabled  true
+        prop $ConfigGroup ForceActiveLotObjectsToHighLOD true
+        prop $ConfigGroup RenderHideNonActiveFloorObjects false
+        prop $ConfigGroup EnableOpaqueWindow false
+        prop $ConfigGroup EnableCutoutRemoval false
+        prop $ConfigGroup EnableSimpleWallCorners false
+        prop $ConfigGroup EnableSimpleLotTerrain false
+        prop $ConfigGroup EnableRoofPeakRemoval false
+        prop $ConfigGroup EnableTrimDecorationRemoval false
+        prop $ConfigGroup EnableZeroThicknessWalls false
+        prop $ConfigGroup EnableMergedTrimModels true
+        prop $ConfigGroup EnabledDropNeighborLotNormalMaps false
+        prop $ConfigGroup ModularModelLODActive 0
+        prop $ConfigGroup ModularModelLODInactive 0
+        prop $ConfigGroup ModelLODRangeTier 0
+        prop $ConfigGroup NormalMapDistanceDropScale -1.0
+        if (not $isLiveEdit)
+            prop $ConfigGroup ObjectLODBias "0.6666"
+        endif
+        prop $ConfigGroup RenderFadeTuning default
+end
+if ($isLiveEdit)
+    setProp $ConfigGroup ObjectLODBias "0.6666"
+endif
+setProp $ConfigGroup ObjectLODInterestBias 0.56
+setProp $ConfigGroup WallCutoutAtlasSize 1024
+option VisualEffects
+    setting $Low
+        prop $ConfigGroup SwarmQuality 1
+        prop $ConfigGroup GPUParticleDensity 0.4
+        prop $ConfigGroup HighDetailWeatherEffects false
+    setting $Medium
+        prop $ConfigGroup SwarmQuality 2
+        prop $ConfigGroup GPUParticleDensity 0.7
+        prop $ConfigGroup HighDetailWeatherEffects false
+    setting $High
+        prop $ConfigGroup SwarmQuality 3
+        prop $ConfigGroup GPUParticleDensity 1
+        prop $ConfigGroup HighDetailWeatherEffects true
+end
+option PostProcessing
+    setting $Off
+        prop $ConfigGroup RenderPostProcessEnabled false
+    setting $On
+        prop $ConfigGroup RenderPostProcessEnabled true
+end
+option UseUncompressedTextures
+	setting $Off
+		prop $ConfigGroup UseUncompressedTextures false
+	setting $On
+		prop $ConfigGroup UseUncompressedTextures true
+end
+setOption UseUncompressedTextures $Off
+option TerrainQuality
+    setting $Low
+        prop $ConfigGroup TerrainLODBoost 0
+        prop $ConfigGroup SeasonalBlendTolerance 0.25
+    setting $Medium
+        prop $ConfigGroup TerrainLODBoost 1
+        prop $ConfigGroup SeasonalBlendTolerance 0.07
+    setting $High
+        prop $ConfigGroup TerrainLODBoost 1
+        prop $ConfigGroup SeasonalBlendTolerance 0.02
+end
+if (($cardLevel >= $cardLevelUber) and ($cpuLevel >= $cpuLevelUber))
+    setOption TerrainQuality $High
+elseif (($cardLevel >= $cardLevelHigh) and ($cpuLevel >= $cpuLevelHigh))
+    setOption TerrainQuality $Medium
+else
+    setOption TerrainQuality $Low
+endif
+option EdgeSmoothing
+    setting $Off
+        prop $ConfigGroup FSAALevel 0
+    setting $Low
+        prop $ConfigGroup FSAALevel 2
+    setting $Medium
+        prop $ConfigGroup FSAALevel 4
+    setting $High
+        prop $ConfigGroup FSAALevel 8
+end
+setOption EdgeSmoothing $Off
+option SimQuality
+    setting $Low
+        prop $ConfigGroup RenderSimLODDistances "1.75, 5, 8.5, 100"
+        prop $ConfigGroup RenderSimTextureSizes "512, 512, 256, 128"
+        prop $ConfigGroup CASSimTextureSize 2048
+        prop $ConfigGroup ThumbnailSimTextureSize 512
+        prop $ConfigGroup CASSinglePassShaderEnabled true
+        prop $ConfigGroup MinSimLOD 0
+        prop $ConfigGroup EnableSimPointLighting false
+        prop $ConfigGroup PhysiqueTextureBlendingOnLot 0
+        if (($vMemoryLevel < $vMemoryLevelHigh) or ($ramLevel < $ramLevelHigh))
+            prop $ConfigGroup SimCacheSizeLimit 20
+        else
+            prop $ConfigGroup SimCacheSizeLimit 35
+        endif
+    setting $Medium
+        prop $ConfigGroup RenderSimLODDistances "5, 25, 75, 150"
+        prop $ConfigGroup RenderSimTextureSizes "1024, 512, 256, 128"
+        prop $ConfigGroup CASSimTextureSize 2048
+        prop $ConfigGroup ThumbnailSimTextureSize 1024
+        prop $ConfigGroup CASSinglePassShaderEnabled true
+        prop $ConfigGroup MinSimLOD 0
+        prop $ConfigGroup EnableSimPointLighting true
+        prop $ConfigGroup PhysiqueTextureBlendingOnLot 1
+        if (($vMemoryLevel < $vMemoryLevelHigh) or ($ramLevel < $ramLevelHigh))
+            prop $ConfigGroup SimCacheSizeLimit 50
+        elseif ($ramLevel == $ramLevelHigh)
+            prop $ConfigGroup SimCacheSizeLimit 90
+        else
+            prop $ConfigGroup SimCacheSizeLimit 125
+        endif
+    setting $High
+        prop $ConfigGroup RenderSimLODDistances "5, 30, 85, 250"
+        prop $ConfigGroup RenderSimTextureSizes "1024, 512, 256, 128"
+        prop $ConfigGroup CASSimTextureSize 2048
+        prop $ConfigGroup ThumbnailSimTextureSize 2048
+        prop $ConfigGroup CASSinglePassShaderEnabled false
+        prop $ConfigGroup MinSimLOD 0
+        prop $ConfigGroup EnableSimPointLighting true
+        prop $ConfigGroup PhysiqueTextureBlendingOnLot 1
+        if (($vMemoryLevel < $vMemoryLevelHigh) or ($ramLevel < $ramLevelHigh))
+            prop $ConfigGroup SimCacheSizeLimit 100
+        elseif ($ramLevel == $ramLevelHigh)
+            prop $ConfigGroup SimCacheSizeLimit 175
+        else
+            prop $ConfigGroup SimCacheSizeLimit 250
+        endif
+    setting $VeryHigh
+        prop $ConfigGroup RenderSimLODDistances "25, 50, 100, 1000"
+        prop $ConfigGroup RenderSimTextureSizes "2048, 1024, 512, 128"
+        prop $ConfigGroup CASSimTextureSize 2048
+        prop $ConfigGroup ThumbnailSimTextureSize 2048
+        prop $ConfigGroup CASSinglePassShaderEnabled false
+        prop $ConfigGroup MinSimLOD 0
+        prop $ConfigGroup EnableSimPointLighting true
+        prop $ConfigGroup PhysiqueTextureBlendingOnLot 2
+        if ($vMemoryLevel < $vMemoryLevelHigh or $ramLevel < $ramLevelHigh)
+            prop $ConfigGroup SimCacheSizeLimit 200
+        elseif ($ramLevel == $ramLevelHigh)
+            prop $ConfigGroup SimCacheSizeLimit 350
+        else
+            prop $ConfigGroup SimCacheSizeLimit 512
+        endif
+end
+setProp $ConfigGroup ClipPlaneExponent "1"
+setProp $ConfigGroup ClipPlaneZoomClose "10"
+setProp $ConfigGroup ClipPlaneZoomDistant "75"
+setProp $ConfigGroup FogCurveModifier "1, 3"
+setProp $ConfigGroup ObjectSizeCullFactor "200"
+option ViewDistance
+    setting $Low
+        prop $ConfigGroup ClipPlaneDistances "0.1, 5, 100, 100"
+        prop $ConfigGroup BasementFarPlaneScale 2
+        prop $ConfigGroup FogDistances "70, 70, 98, 98"
+	prop $ConfigGroup SkyboxClipDistances "0.1, 100"
+        prop $ConfigGroup FogDense 1
+	prop $ConfigGroup AllowDistantSkybox 0
+    setting $High
+        prop $ConfigGroup ClipPlaneDistances "0.1, 5, 1000, 1500"
+        prop $ConfigGroup FogDistances "10000, 10, 100000, 3000"
+	prop $ConfigGroup SkyboxClipDistances "10, 5000"
+        prop $ConfigGroup BasementFarPlaneScale 1
+        prop $ConfigGroup FogDense 0
+	prop $ConfigGroup AllowDistantSkybox 1
+end
+option AdvancedRendering
+    setting $Off
+        prop $ConfigGroup RenderForceMinspecShaders 1
+        prop $ConfigGroup TerrainLODMode 0
+        prop $ConfigGroup TerrainSpecScale 0
+        prop $ConfigGroup RenderPostProcessEnabled false
+        prop $ConfigGroup RenderShadowsEnabled false
+        prop $ConfigGroup RenderPretransformEnabled true
+    setting $On
+        prop $ConfigGroup RenderForceMinspecShaders 0
+        prop $ConfigGroup TerrainLODMode 0
+        prop $ConfigGroup TerrainSpecScale 1
+end
+option UseHiDpi
+    setting $Off
+        prop $ConfigGroup UseHiDpi 0
+    setting $On
+        prop $ConfigGroup UseHiDpi 1
+end
+setOption UseHiDpi $On
+option UiScale
+    integer 100
+        prop $ConfigGroup UiScale 100
+end
+setOption UiScale 100
+option UseOSDpi
+    setting $Off
+        prop $ConfigGroup UseOSDpi 0
+    setting $On
+        prop $ConfigGroup UseOSDpi 1
+end
+setOption UseOSDpi $On
+option ResolutionWidth
+    integer 1024
+        prop $ConfigGroup ResolutionWidth 1024
+end
+option ResolutionHeight
+    integer 768
+        prop $ConfigGroup ResolutionHeight 768
+end
+option ResolutionRefresh
+    integer 0
+        prop $ConfigGroup ResolutionRefresh 0
+end
+if ($isLiveEdit or (($isMac == 0) and ($cardLevel == $cardLevelLow)))
+    setOption ResolutionWidth 1024
+    setOption ResolutionHeight 768
+else
+    if (9 * $desktopWidth >= 16 * $desktopHeight)
+        setf n (sqrt($resolutionLevel/(16*9)))
+        setOption ResolutionWidth (floor(16*$n))
+        setOption ResolutionHeight (floor(9*$n))
+    elseif (10 * $desktopWidth >= 16 * $desktopHeight)
+        setf n (sqrt($resolutionLevel/(16*10)))
+        setOption ResolutionWidth (floor(16*$n))
+        setOption ResolutionHeight (floor(10*$n))
+    else
+        setf n (sqrt($resolutionLevel/(4*3)))
+        setOption ResolutionWidth (floor(4*$n))
+        setOption ResolutionHeight (floor(3*$n))
+    endif
+endif
+option SceneResolution
+    setting $Low
+        prop $ConfigGroup PseudoResolutionRatio "5,8"
+    setting $Medium
+        prop $ConfigGroup PseudoResolutionRatio "25,32"
+    setting $High
+        prop $ConfigGroup PseudoResolutionRatio "0,0"
+end
+seti VisualQualityCustom 0
+seti VisualQualityLow 1
+seti VisualQualityLowMedium 2
+seti VisualQualityMedium 3
+seti VisualQualityHigh 4
+seti visualQualityUltra 5
+option VisualQuality
+    setting $VisualQualityCustom
+    setting $VisualQualityLow
+        optionProp SceneResolution $Medium
+        optionProp SimQuality $Low
+        optionProp ObjectQuality $Low
+        optionProp LightingQuality $Low
+        optionProp GeneralReflections $Off
+        optionProp EdgeSmoothing $Off
+        optionProp VisualEffects $Low
+        optionProp ViewDistance $Low
+        optionProp PostProcessing $Off
+        optionProp AdvancedRendering $Off
+        optionProp TerrainSlopeScaling $Off
+        optionProp UseUncompressedTextures $Off
+    setting $VisualQualityLowMedium
+        optionProp SceneResolution $High
+        optionProp SimQuality $Low
+        optionProp ObjectQuality $Low
+        optionProp LightingQuality $Low
+        optionProp GeneralReflections $Low
+        optionProp EdgeSmoothing $Off
+        optionProp VisualEffects $Low
+        optionProp ViewDistance $High
+        optionProp PostProcessing $Off
+        optionProp AdvancedRendering $On
+        optionProp TerrainSlopeScaling $On
+        optionProp UseUncompressedTextures $Off
+    setting $VisualQualityMedium
+        optionProp SceneResolution $High
+        optionProp SimQuality $Medium
+        optionProp ObjectQuality $Medium
+        optionProp LightingQuality $Medium
+        optionProp GeneralReflections $Medium
+        optionProp EdgeSmoothing $Off
+        optionProp VisualEffects $Medium
+        optionProp ViewDistance $High
+        optionProp PostProcessing $On
+        optionProp AdvancedRendering $On
+        optionProp TerrainSlopeScaling $On
+        if ($vMemoryLevel >= $vMemoryLevelMedium)
+            optionProp UseUncompressedTextures $On
+        else
+            optionProp UseUncompressedTextures $Off
+        endif
+    setting $VisualQualityHigh
+        optionProp SceneResolution $High
+        optionProp SimQuality $High
+        if ($vMemoryLevel >= $vMemoryLevelMedium)
+            optionProp ObjectQuality $High
+            optionProp UseUncompressedTextures $On
+        else
+            optionProp ObjectQuality $Medium
+            optionProp UseUncompressedTextures $Off
+        endif
+        optionProp LightingQuality $High
+        optionProp GeneralReflections $High
+        optionProp EdgeSmoothing $Low
+        optionProp VisualEffects $High
+        optionProp ViewDistance $High
+        optionProp PostProcessing $On
+        optionProp AdvancedRendering $On
+        optionProp TerrainSlopeScaling $On
+    setting $visualQualityUltra
+        optionProp SceneResolution $High
+        if ($vMemoryLevel >= $vMemoryLevelMedium)
+            optionProp SimQuality $VeryHigh
+            optionProp ObjectQuality $High
+            optionProp UseUncompressedTextures $On
+        else
+            optionProp SimQuality $High
+            optionProp ObjectQuality $Medium
+            optionProp UseUncompressedTextures $Off
+        endif
+        optionProp LightingQuality $VeryHigh
+        optionProp GeneralReflections $High
+        optionProp EdgeSmoothing $High
+        optionProp VisualEffects $High
+        optionProp ViewDistance $High
+        optionProp PostProcessing $On
+        optionProp AdvancedRendering $On
+        optionProp TerrainSlopeScaling $On
+end
+if ($gpumemLevel == $gpumemLevelLow)
+    if ($cardLevel == $cardLevelLow or $cpuLevel == $cpuLevelLow)
+        setOption VisualQuality $VisualQualityLow
+    else
+        setOption VisualQuality $VisualQualityLowMedium
+    endif
+elseif ($gpumemLevel == $gpumemLevelMedium)
+    if ($cardLevel == $cardLevelLow or $cpuLevel == $cpuLevelLow)
+        setOption VisualQuality $VisualQualityLow
+    elseif ($cardLevel == $cardLevelLowmedium or $ramLevel < $ramLevelMedium)
+        setOption VisualQuality $VisualQualityLowMedium
+    else
+        setOption VisualQuality $VisualQualityMedium
+    endif
+elseif ($gpumemLevel == $gpumemLevelHigh)
+    if ($cardLevel == $cardLevelLow or $cpuLevel == $cpuLevelLow)
+        setOption VisualQuality $VisualQualityLow
+    elseif ($cardLevel == $cardLevelLowmedium)
+        setOption VisualQuality $VisualQualityLowMedium
+    elseif ($cardLevel == $cardLevelMedium or $cpuLevel < $cpuLevelHigh or $ramLevel < $ramLevelHigh)
+        setOption VisualQuality $VisualQualityMedium
+    else
+        setOption VisualQuality $VisualQualityHigh
+    endif
+else
+    if ($cardLevel == $cardLevelLow or $cpuLevel == $cpuLevelLow)
+        setOption VisualQuality $VisualQualityLow
+    elseif ($cardLevel == $cardLevelLowmedium)
+        setOption VisualQuality $VisualQualityLowMedium
+    elseif ($cardLevel == $cardLevelMedium or $cpuLevel == $cpuLevelMedium)
+        setOption VisualQuality $VisualQualityMedium
+    elseif ($cardLevel == $cardLevelHigh)
+        if ($ramLevel <= $ramLevelMedium)
+            setOption VisualQuality $VisualQualityMedium
+        else
+            setOption VisualQuality $VisualQualityHigh
+        endif
+    else
+        if ($ramLevel <= $ramLevelMedium)
+            setOption VisualQuality $VisualQualityMedium
+        elseif ($ramLevel <= $ramLevelHigh)
+            setOption VisualQuality $VisualQualityHigh
+        else
+            setOption VisualQuality $visualQualityUltra
+        endif
+    endif
+endif
+option FullScreen
+    setting $Off
+        prop $ConfigGroup FullScreen 0
+    setting $On
+        prop $ConfigGroup FullScreen 1
+end
+setOption FullScreen $Off
+if ($ramLevel < $ramLevelMedium)
+    seti MemCacheBudgetValue 167772160
+elseif ($ramLevel < $ramLevelHigh)
+    seti MemCacheBudgetValue 209715200
+else
+	if($vMemoryLevel < $vMemoryLevelMedium)
+	    seti MemCacheBudgetValue 209715200
+    elseif(($vMemoryLevel < $vMemoryLevelHigh) or ($ramLevel < $ramLevelUber))
+	    seti MemCacheBudgetValue 314572800
+	else
+	    seti MemCacheBudgetValue 419430400
+	endif
+endif
+setProp $ConfigGroup CacheBudget $MemCacheBudgetValue
+if (($cpuCount > 2) and ($hyperthreading > 0))
+    seti DeformerMapsCacheBudgetValue 31457280
+elseif ($hyperthreading > 0)
+    seti DeformerMapsCacheBudgetValue 41943040
+else
+    seti DeformerMapsCacheBudgetValue 52428800
+endif
+setProp $ConfigGroup DeformerMapsCacheBudget $DeformerMapsCacheBudgetValue
+if ($cpuLevel >= $cpuLevelHigh)
+    setOption AudioQuality $High
+elseif (($cpuLevel >= $cpuLevelMedium) and ($cardLevel >= $cardLevelMedium))
+    setOption AudioQuality $Medium
+else
+    setOption AudioQuality $Low
+endif
+if ((($adjustedMemory >= $ramLevelHigh) and ($cpuLevel >= $cpuLevelUber)) and ($vMemoryLevel >= $vMemoryLevelHigh))
+    setProp $ConfigGroup MaxRecommendedProtectedSims $MaxProtectedSimsHigh
+    setOption MaxProtectedSims $MaxProtectedSimsMedium
+elseif ((($adjustedMemory >= $ramLevelMedium) and ($cpuLevel >= $cpuLevelMedium)) and ($vMemoryLevel >= $vMemoryLevelHigh))
+    setProp $ConfigGroup MaxRecommendedProtectedSims $MaxProtectedSimsMedium
+    setOption MaxProtectedSims $MaxProtectedSimsLow
+else
+    setProp $ConfigGroup MaxRecommendedProtectedSims $MaxProtectedSimsLow
+    setOption MaxProtectedSims $MaxProtectedSimsLow
+endif
+option ThunderSnowStorms
+    setting $Off
+        prop $ConfigGroup ThunderSnowStorms 0
+    setting $On
+        prop $ConfigGroup ThunderSnowStorms 1
+end
+setOption ThunderSnowStorms $On
+option IcyConditions
+    setting $Off
+        prop $ConfigGroup IcyConditions 0
+    setting $On
+        prop $ConfigGroup IcyConditions 1
+end
+setOption IcyConditions $On
+option DynamicKeyboardLightingEnabled
+    setting $Off
+        prop $ConfigGroup DynamicKeyboardLightingEnabled 0
+    setting $On
+        prop $ConfigGroup DynamicKeyboardLightingEnabled 1
+end
+setOption DynamicKeyboardLightingEnabled $On
+option RazerOptionEnabled
+    setting $Off
+        prop $ConfigGroup RazerOptionEnabled 0
+    setting $On
+        prop $ConfigGroup RazerOptionEnabled 1
+end
+setOption RazerOptionEnabled $Off
+option NPCCivicVoting
+    setting $Off
+        prop $ConfigGroup NPCCivicVoting 0
+    setting $On
+        prop $ConfigGroup NPCCivicVoting 1
+end
+setOption NPCCivicVoting $On
+option EcoFootprintGameplay
+    setting $Off
+        prop $ConfigGroup EcoFootprintGameplay 0
+    setting $On
+        prop $ConfigGroup EcoFootprintGameplay 1
+end
+setOption EcoFootprintGameplay $On
+option BuildEcoEffects
+    setting $Off
+        prop $ConfigGroup BuildEcoEffects 0
+    setting $On
+        prop $ConfigGroup BuildEcoEffects 1
+end
+setOption BuildEcoEffects $On
+option LifestylesEffects
+    setting $Off
+        prop $ConfigGroup LifestylesEffects 0
+    setting $On
+        prop $ConfigGroup LifestylesEffects 1
+end
+setOption LifestylesEffects $On
+option DustSystem
+    setting $Off
+        prop $ConfigGroup DustSystem 0
+    setting $On
+        prop $ConfigGroup DustSystem 1
+end
+setOption DustSystem $On
+option CreatureAging
+    setting $Off
+        prop $ConfigGroup CreatureAging 0
+    setting $On
+        prop $ConfigGroup CreatureAging 1
+end
+setOption CreatureAging $On
+option StoryProgressionEffects
+    setting $Off
+        prop $ConfigGroup StoryProgressionEffects 0
+    setting $On
+        prop $ConfigGroup StoryProgressionEffects 1
+end
+setOption StoryProgressionEffects $On
+seti NoColorVisionAssist 0
+seti ProtanopiaAssist 1
+seti DeuteranopiaAssist 2
+seti TritanopiaAssist 3
+option ColorAssistType
+    setting $NoColorVisionAssist
+        prop $ConfigGroup ColorAssistType $NoColorVisionAssist
+    setting $ProtanopiaAssist
+        prop $ConfigGroup ColorAssistType $ProtanopiaAssist
+    setting $DeuteranopiaAssist
+        prop $ConfigGroup ColorAssistType $DeuteranopiaAssist
+    setting $TritanopiaAssist
+        prop $ConfigGroup ColorAssistType $TritanopiaAssist
+end
+setOption ColorAssistType $NoColorVisionAssist
+seti VeryLow 0
+option ColorAssistContrast
+    setting $VeryLow
+        prop $ConfigGroup ColorAssistContrast -0.25
+    setting $Low
+        prop $ConfigGroup ColorAssistContrast -0.12
+    setting $Medium
+        prop $ConfigGroup ColorAssistContrast 0
+    setting $High
+        prop $ConfigGroup ColorAssistContrast 0.2
+    setting $VeryHigh
+        prop $ConfigGroup ColorAssistContrast 0.4
+end
+setOption ColorAssistContrast $Medium
+option ColorAssistBrightness
+    setting $VeryLow
+        prop $ConfigGroup colorAssistBrightness -0.1
+    setting $Low
+        prop $ConfigGroup colorAssistBrightness -0.05
+    setting $Medium
+        prop $ConfigGroup colorAssistBrightness 0
+    setting $High
+        prop $ConfigGroup colorAssistBrightness -0.05
+    setting $VeryHigh
+        prop $ConfigGroup colorAssistBrightness -0.1
+end
+setOption ColorAssistBrightness $Medium
+if ($configParserErrorCode == 0)
+    seti configParserErrorCode 1
+endif
+logSystemInfo "=== Application info ==="
+logSystemInfo "Name:            ${appName}"
+logSystemInfo "Version:         ${version}"
+logSystemInfo "Build:           ${buildType}"
+logSystemInfo "=== Rating info ==="
+logSysteminfo "GPU: ${cardLevel} GPU Memory: ${gpumemLevel} CPU: ${cpuLevel} RAM: ${ramLevel} CPU Speed: ${cpuSpeed} Threading: ${threadLevel}"
+logSysteminfo "Adjusted CPU: ${adjustedCPU} RAM: ${memory} Adjusted RAM: ${adjustedMemory} Cores: ${cpuCount}"
+logSystemInfo "=== Machine info ==="
+logSystemInfo "OS version:      ${osVersion}"
+if ($osMajorVersion >= 6)
+    logSystemInfo "OS prod type:    ${osProductType}"
+endif
+logSystemInfo "OS major ver:    ${osMajorVersion}"
+logSystemInfo "OS minor ver:    ${osMinorVersion}"
+logSystemInfo "OS SP major ver: ${osServicePackMajorVersion}"
+logSystemInfo "OS SP minor ver: ${osServicePackMinorVersion}"
+logSystemInfo "OS is 64Bit:     ${os64Bit}"
+logSystemInfo "CPU:             ${cpu}"
+logSystemInfo "    Brand:       ${cpuBrand}"
+logSystemInfo "    Family:      ${cpuFamily}"
+logSystemInfo "    Model:       ${cpuModel}"
+logSystemInfo "    Cores:       ${cpuCount}"
+logSystemInfo "    HT:          ${hyperthreading}"
+logSystemInfo "    x64:         ${cpuArchitecture}"
+logSystemInfo "Memory:          ${memory}MB"
+logSystemInfo "Free memory:     ${freeMemory}MB"
+logSystemInfo "VA space:        ${virtualMemory}MB"
+logSystemInfo "User:            ${userName}"
+logSystemInfo "Computer:        ${computerName}"
+logSystemInfo "=== Graphics device info ==="
+logSystemInfo "Number:          ${deviceNumber}"
+logSystemInfo "Name (driver):   ${cardNameText}"
+logSystemInfo "Name (database): ${cardName} [Found: ${isCardFound}, Supported: ${isCardSupported}]"
+logSystemInfo "Vendor:          ${cardVendor}"
+logSystemInfo "Chipset:         ${cardChipset}"
+logSystemInfo "Driver:          ${driverName}, Version: ${driverVersion}"
+logSystemInfo "Driver version:  ${driverBuild}"
+logSystemInfo "Monitor:         ${monitorName}"
+if ($textureMemorySizeOK)
+    logSystemInfo "Texture memory:  ${textureMemory}MB"
+else
+    logSystemInfo "Texture memory:  ${textureMemory}MB <<OVERRIDE>>"
+endif
+logSystemInfo "Vertex program:  ${vsMajor}.${vsMinor}"
+logSystemInfo "Pixel program:   ${psMajor}.${psMinor}"
+logSystemInfo "Hardware TnL:    ${hwTnL}"
+logSystemInfo "Opt. features:   ${optionalGraphicsFeatures}"
+log "Finished Config File"
+
+#<~~~~~~~~
+ xa37dd45ffe100bfffcc9753aabac325f07cb3fa231144fe2e33ae4783feead2b8a73ff021fac326df0ef9753ab9cdf6573ddff0312fab0b0ff39779eaff312a4f5de65892ffee33a44569bebf21f66d22e54a22347efd375981188743afd99baacc342d88a99321235798725fedcbf43252669dade32415fee89da543bf23d4ex
+#>~~~~~~~~
