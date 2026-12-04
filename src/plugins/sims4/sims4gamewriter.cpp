@@ -210,7 +210,9 @@ void Sims4GameWriter::write(const QVariantMap& settings, QIODevice* target)
     const QByteArray commonRules = readGameFile(QStringLiteral("Ts4CommonRules.sgr"));
     const QByteArray profilePatched = Sims4Sgr::patchQualityProfiles(
         source, settings.value(QStringLiteral("qualityProfiles")).toMap(), commonRules);
-    const QByteArray output = patchSetOptions(profilePatched, settings.value(QStringLiteral("graphics")).toMap());
+    const QByteArray propertyPatched = Sims4Sgr::patchQualityProfileProperties(
+        profilePatched, settings.value(QStringLiteral("qualityProfileProperties")).toMap(), commonRules);
+    const QByteArray output = patchSetOptions(propertyPatched, settings.value(QStringLiteral("graphics")).toMap());
     target->write(output);
 }
 
