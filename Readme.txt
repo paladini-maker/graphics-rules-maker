@@ -7,9 +7,9 @@ The application reads the installed EA files from Game/Bin:
 - GraphicsCards.sgr (read-only; never parsed and rewritten by this application)
 - Ts4CommonRules.sgr
 
-The editor exposes only options with real EA option/setting blocks and top-level setOption defaults. It patches the exact setOption directive while preserving comments, ordering and CRLF/LF line endings.
+The editor builds selectors from actual EA option/setting blocks. The initial “EA / game default (unchanged)” choice leaves that option alone. When a value is selected, the writer validates the setting token against its EA option block and appends a setOption override after the existing script. It does not rewrite or normalize existing EA lines.
 
-Deploy writes to Documents/Electronic Arts/The Sims 4/ConfigOverride. GraphicsRules.sgr and its Ts4CommonRules.sgr companion are copied together. The original Game/Bin files are not overwritten.
+Deploy writes to Documents/Electronic Arts/The Sims 4/ConfigOverride. GraphicsRules.sgr and its Ts4CommonRules.sgr companion are copied together. The original Game/Bin files are not overwritten. Existing ConfigOverride files are backed up before replacement; if one file in the set fails to commit, already-written files are rolled back.
 
 Build requirements:
 - CMake 3.24+
@@ -17,4 +17,4 @@ Build requirements:
 - Qt 6.2+ (or Qt 5.15 using -DWITH_QT5=ON)
 - ImageMagick for the existing Windows bundle/icon steps
 
-This is an early TS4-only development fork. Validate output against the exact installed EA patch before using it in a live game.
+This is an early TS4-only development fork. A Windows/Qt build and in-game validation are still required before release.

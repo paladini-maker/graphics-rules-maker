@@ -159,7 +159,7 @@ MainWindow::MainWindow(DeviceModel* model, GameWriterFactory *gamePlugins, Graph
 
 void MainWindow::selectCard(int row)
 {
-    if (row >= 0 && m_graphicsRulesWriter->plugin() && m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
+    if (row >= 0) {
         GraphicsDevice dev = m_model->device(row);
         ui->display->setText(dev.display);
         ui->deviceVendor->setText(formatId(dev.vendorId));

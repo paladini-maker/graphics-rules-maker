@@ -101,36 +101,70 @@ QByteArray Sims4GameWriter::patchSetOptions(const QByteArray& source, const QVar
 {
     if (values.isEmpty()) return source;
 
-    QStringList lines = QString::fromUtf8(source).split(QLatin1Char('\n'), Qt::KeepEmptyParts);
-    const QRegularExpression setOptionRx(QStringLiteral("^(\\s*setOption\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+)(\\S+)(.*)$"));
-    int conditionalDepth = 0;
-    QSet<QString> patched;
-    for (QString& line : lines) {
-        const bool hasCarriageReturn = line.endsWith(QLatin1Char('\r'));
-        QString parseLine = line;
-        if (hasCarriageReturn) parseLine.chop(1);
-        const QString trimmed = parseLine.trimmed();
-        const auto match = setOptionRx.match(parseLine);
-        if (conditionalDepth == 0 && match.hasMatch()) {
-            const QString name = match.captured(2);
-            if (values.contains(name) && !patched.contains(name)) {
-                line = match.captured(1) + values.value(name).toString() + match.captured(4)
-                     + (hasCarriageReturn ? QStringLiteral("\r") : QString());
-                patched.insert(name);
+    const QString text = QString::fromUtf8(source);
+    const QStringList lines = text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    const QRegularExpression optionRx(QStringLiteral("^\\s*option\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*$"));
+    const QRegularExpression settingRx(QStringLiteral("^\\s*setting\\s+(\\S+)"));
+
+    QList<QPair<QString, QString>> validated;
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        const QString optionName = it.key();
+        const QString settingValue = it.value().toString();
+        if (!QRegularExpression(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]*$")).match(optionName).hasMatch() ||
+            !QRegularExpression(QStringLiteral("^\\$?[A-Za-z0-9_]+$")).match(settingValue).hasMatch()) {
+            qWarning() << "Rejected malformed SGR option override:" << optionName;
+            continue;
+        }
+
+        bool optionFound = false;
+        bool valueAllowed = false;
+        int nestedIf = 0;
+        for (int lineIndex = 0; lineIndex < lines.size(); ++lineIndex) {
+            QString line = lines.at(lineIndex);
+            if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
+            const auto optionMatch = optionRx.match(line);
+            if (!optionFound) {
+                if (!optionMatch.hasMatch() || optionMatch.captured(1) != optionName) continue;
+                optionFound = true;
+                continue;
+            }
+
+            const QString trimmed = line.trimmed();
+            const auto settingMatch = settingRx.match(line);
+            if (settingMatch.hasMatch() && settingMatch.captured(1) == settingValue) {
+                valueAllowed = true;
+            }
+            if (trimmed.startsWith(QStringLiteral("if ")) || trimmed.startsWith(QStringLiteral("if("))) {
+                ++nestedIf;
+            } else if (trimmed == QStringLiteral("endif") && nestedIf > 0) {
+                --nestedIf;
+            } else if (trimmed == QStringLiteral("end") && nestedIf == 0) {
+                break;
             }
         }
-        if (trimmed.startsWith(QStringLiteral("if ")) || trimmed.startsWith(QStringLiteral("if("))) {
-            ++conditionalDepth;
-        } else if (trimmed == QStringLiteral("endif") && conditionalDepth > 0) {
-            --conditionalDepth;
+
+        if (!optionFound || !valueAllowed) {
+            qWarning() << "Rejected SGR override not present in an EA option/setting block:" << optionName << settingValue;
+            continue;
         }
+        validated.append(qMakePair(optionName, settingValue));
     }
-    for (auto it = values.cbegin(); it != values.cend(); ++it) {
-        if (!patched.contains(it.key())) {
-            qWarning() << "Ignoring unknown or non-default SGR option; no top-level setOption found:" << it.key();
-        }
+
+    if (validated.isEmpty()) return source;
+
+    // Append explicit overrides after the EA script's default and conditional
+    // selections. Existing lines, comments, order, bytes and line endings remain intact.
+    QByteArray output = source;
+    const QByteArray newline = source.contains("\r\n") ? QByteArray("\r\n") : QByteArray("\n");
+    if (!output.isEmpty() && !output.endsWith("\n")) output.append(newline);
+    for (const auto& item : validated) {
+        output.append("setOption ");
+        output.append(item.first.toUtf8());
+        output.append(' ');
+        output.append(item.second.toUtf8());
+        output.append(newline);
     }
-    return lines.join(QLatin1Char('\n')).toUtf8();
+    return output;
 }
 
 void Sims4GameWriter::write(const QVariantMap& settings, QIODevice* target)

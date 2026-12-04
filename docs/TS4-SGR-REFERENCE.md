@@ -7,162 +7,27 @@ Blob SHA-1:
 - GraphicsCards.sgr: `f778ded93f978df8f3e2cb1f7c290beb7b55e176`
 - Ts4CommonRules.sgr: `1f56c7e05a492c76f49312489d5b96b2bd7828bd`
 
-Lexical inventory (not runtime validation):
+The three files remain immutable reference inputs. The application reads the installed copies at runtime and never replaces files in Game/Bin.
 
-| File | option blocks | unique ConfigGroup props | setOption statements |
-|---|---:|---:|---:|
-| GraphicsRules.sgr | 34 | 93 | 54 |
-| Ts4CommonRules.sgr | 105 | 122 | 97 |
+## Editor behavior
 
-## GraphicsRules.sgr options
-- `LightingQuality`
-- `GeneralReflections`
-- `ObjectQuality`
-- `VisualEffects`
-- `PostProcessing`
-- `UseUncompressedTextures`
-- `TerrainQuality`
-- `EdgeSmoothing`
-- `SimQuality`
-- `ViewDistance`
-- `AdvancedRendering`
-- `UseHiDpi`
-- `UiScale`
-- `UseOSDpi`
-- `ResolutionWidth`
-- `ResolutionHeight`
-- `ResolutionRefresh`
-- `SceneResolution`
-- `VisualQuality`
-- `FullScreen`
-- `ThunderSnowStorms`
-- `IcyConditions`
-- `DynamicKeyboardLightingEnabled`
-- `RazerOptionEnabled`
-- `NPCCivicVoting`
-- `EcoFootprintGameplay`
-- `BuildEcoEffects`
-- `LifestylesEffects`
-- `DustSystem`
-- `CreatureAging`
-- `StoryProgressionEffects`
-- `ColorAssistType`
-- `ColorAssistContrast`
-- `ColorAssistBrightness`
+- The UI discovers `option` / `setting` blocks from the installed `GraphicsRules.sgr` and selected graphics/display options in `Ts4CommonRules.sgr`.
+- A control with an unconditional top-level EA `setOption` value starts at that value.
+- Options whose current value is selected by conditional hardware logic or external game settings start as **EA / game default (unchanged)**. That sentinel does not write an override.
+- When a user selects a setting, the writer verifies that the option and setting token exist in the same EA option block, then appends a top-level `setOption <name> <setting>` directive after the existing script. Existing EA lines, comments, bytes and line endings are not normalized or rewritten.
+- The writer only accepts simple option identifiers and setting tokens already declared by EA. Invalid or unknown choices are ignored.
+- `GraphicsCards.sgr` is always read-only. It is not loaded through the legacy VideoCardDatabase parser and is never written to ConfigOverride.
 
-## Ts4CommonRules.sgr options
-- `NumBoots`
-- `TerrainSlopeScaling`
-- `ForceDX9`
-- `VerticalSync`
-- `WindowedFullScreen`
-- `FrameRateLimit`
-- `DisableScreensaverInFullscreenMode`
-- `AudioQuality`
-- `AudioOutputMode`
-- `MasterLevel`
-- `VoiceLevel`
-- `SoundFXLevel`
-- `MusicLevel`
-- `MenuMusicLevel`
-- `UISoundSXLevel`
-- `AmbientLevel`
-- `FocusMute`
-- `MoodChange`
-- `VoiceMute`
-- `SoundFXMute`
-- `MusicMute`
-- `UIMute`
-- `AmbientMute`
-- `MatchSpeedStereoMusic`
-- `SafeForStreamMusic`
-- `EdgeScrolling`
-- `EdgeScrollingWarning`
-- `EnableTelemetry`
-- `InvertHorizontalRotation`
-- `InvertVerticalRotation`
-- `AdvancedCamera`
-- `FPInvertHorizontalRotation`
-- `FPInvertVerticalRotation`
-- `FPDisableCameraBob`
-- `CameraSpeed`
-- `FPCameraSpeed`
-- `CursorSpeed`
-- `CursorAcceleration`
-- `CursorScale`
-- `ScreenshotPostUI`
-- `VideoCaptureSize`
-- `VideoCaptureQuality`
-- `VideoCaptureSound`
-- `VideoCaptureTime`
-- `VideoCaptureHideUI`
-- `AutonomyHousehold`
-- `AutonomyDisabledForActiveSim`
-- `SimsSetAgeSpeed`
-- `SimsSetAgingEnabled`
-- `TradSocialMenuEnabled`
-- `MemoriesHelperEnabled`
-- `AutoAgeUnplayed`
-- `NPCReplacement`
-- `DeathInventoryHandling`
-- `TutorialEnabled`
-- `ShowPCCheatSheet`
-- `MaxProtectedSims`
-- `SeasonLength`
-- `RainOptions`
-- `SnowOptions`
-- `TemperatureEffects`
-- `LunarCycleLength`
-- `LunarPhaseLock`
-- `DisableLunarEffects`
-- `FameStartSimsOptedOut`
-- `Acne`
-- `WhimSystem`
-- `SelfDiscovery`
-- `CareerLayOff`
-- `ShowModListStartup`
-- `ModsDisabled`
-- `ScriptModsEnabled`
-- `ShowOnlineNotifications`
-- `AutoReconnect`
-- `OnlineAccess`
-- `DisableComments`
-- `AnimaticPack`
-- `SurveysEnabled`
-- `MuteTutorialNarration`
-- `EnableFTUETutorialStart`
-- `GuidanceAutoEnabled`
-- `GuidanceEnabled`
-- `PackGuidanceEnabled`
-- `GuidancePack`
-- `AutomaticDownloads`
-- `CDSPollFrequency`
-- `CDSAutomaticUpdatesUnderAge`
-- `RestrictNPCWerewolves`
-- `RestrictNPCFairies`
-- `BalanceSystemEnabled`
-- `LuckEnabled`
-- `AilmentsEnabled`
-- `PivotalMomentsEnabled`
-- `MultiUnitEventsEnable`
-- `MultiUnitHiddenByDefault`
-- `MatchmakingGallerySimsEnable`
-- `MatchmakingGallerySimsFavoritesOnlyEnable`
-- `MatchmakingOccultSimsEnable`
-- `SmallBusinessEventsEnable`
-- `NPCBlackmailSystemEnabled`
-- `ScandalSystemEnabled`
-- `NPCAutonomyFriendly`
-- `NPCAutonomyRomantic`
-- `NPCAutonomyBreakups`
-- `FeaturePreviewBuild`
+## File deployment
 
-## Safety and parser requirements
-- Preserve original EA SGR as immutable reference inputs.
-- Apply source-span patches only; preserve line endings, comments, ordering and unknown directives.
-- Understand nested conditional and option blocks, include/sinclude, prop/setProp/setOption, seti/setb.
-- Only expose UI controls for real EA option blocks, mapping each selection to its exact prop assignments.
-- Keep GraphicsCards.sgr byte-identical in v1.
-- Never claim arbitrary engine properties are safe user-facing toggles.
-- Do not overwrite Game/Bin; use backed-up ConfigOverride deployment and rollback.
-- Existing GameWriterInterface assumes one rules file plus one video-card database; TS4 requires a three-file/include-aware transaction. The legacy interface must be adapted before a real writer can be shipped.
+The deployment target is `Documents/Electronic Arts/The Sims 4/ConfigOverride`. The writer stages:
+- `GraphicsRules.sgr`
+- `Ts4CommonRules.sgr`
+
+The companion file is copied even when no common rules were changed because the main script includes it. Original Game/Bin files are never overwritten. Existing destination files receive `.bak` backups; if a later file commit fails, earlier committed outputs are rolled back from byte snapshots.
+
+## Lexical inventory
+
+The EA files contain option blocks beyond the subset exposed in the first UI pass. Options without discrete `setting` declarations (for example integer controls) are not exposed by the initial combo-box editor.
+
+The counts are lexical inventory, not runtime or graphics-engine validation.

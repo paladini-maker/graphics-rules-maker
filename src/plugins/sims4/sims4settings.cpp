@@ -79,7 +79,7 @@ static QMap<QString, SgrOption> parseOptions(const QString& source)
         }
 
         option.defaultValue = defaults.value(name);
-        if (!option.values.isEmpty() && option.values.contains(option.defaultValue)) {
+        if (!option.values.isEmpty()) {
             result.insert(name, option);
         }
     }
@@ -151,7 +151,13 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
             if (label.startsWith(QLatin1Char('$'))) label.remove(0, 1);
             combo->addItem(label, token);
         }
-        int selected = combo->findData(option.defaultValue);
+        const QString initialValue = option.values.contains(option.defaultValue)
+            ? option.defaultValue
+            : QStringLiteral("__EA_DEFAULT__");
+        if (initialValue == QStringLiteral("__EA_DEFAULT__")) {
+            combo->addItem(tr("EA / game default (unchanged)"), initialValue);
+        }
+        const int selected = combo->findData(initialValue);
         if (selected < 0) continue;
         combo->setCurrentIndex(selected);
         combo->setToolTip(tr("EA SGR option: %1").arg(it.key()));
@@ -160,7 +166,7 @@ void Sims4SettingsWidget::addOptionsPage(QTabWidget* tabs,
         Control control;
         control.group = group;
         control.option = it.key();
-        control.initialValue = option.defaultValue;
+        control.initialValue = initialValue;
         control.combo = combo;
         m_controls.append(control);
     }
