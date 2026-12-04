@@ -52,7 +52,7 @@ signals:
 
 private:
     // Helpers with split destinations (they'll usually be the same, but could technically be different)
-    bool backupTo(const QDir& graphicsRulesDestinationDir, const QDir& videoCardsDestinationDir);
+    bool backupTo(const QDir& destinationDirectory);
     bool writeFilesTo(const QDir& graphicsRulesDestinationDir, const QDir& videoCardsDestinationDir, const QVariantMap& settings);
 
     void recursiveSaveSettings(const QVariantMap& map, QSettings* settings) const;

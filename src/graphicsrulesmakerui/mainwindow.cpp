@@ -159,7 +159,7 @@ MainWindow::MainWindow(DeviceModel* model, GameWriterFactory *gamePlugins, Graph
 
 void MainWindow::selectCard(int row)
 {
-    if (row >= 0) {
+    if (row >= 0 && m_graphicsRulesWriter->plugin() && m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
         GraphicsDevice dev = m_model->device(row);
         ui->display->setText(dev.display);
         ui->deviceVendor->setText(formatId(dev.vendorId));
@@ -173,6 +173,7 @@ void MainWindow::selectCard(int row)
 
 void MainWindow::addDeviceLink(const QString& link)
 {
+    if (!m_graphicsRulesWriter->plugin() || !m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
     static const QRegularExpression linkCheck("addcard\\?row=(\\d+)", QRegularExpression::NoPatternOption);
     auto linkMatch = linkCheck.match(link);
     if (linkMatch.hasMatch()) {
@@ -190,6 +191,7 @@ void MainWindow::addDeviceLink(const QString& link)
 
 void MainWindow::updateDeviceStatus()
 {
+    if (m_graphicsRulesWriter->plugin() && !m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
     int row = ui->deviceSelect->currentIndex();
     qDebug() << "Update selected device status; selected row:" << row << "/" << m_model->rowCount();
     if (0 <= row && row < m_model->rowCount()) {
@@ -259,7 +261,12 @@ void MainWindow::selectGame(int row)
     int index = ui->mainTabs->indexOf(ui->graphicsRulesTab);
     ui->mainTabs->setTabText(index, tr("%1 Preview").arg(m_graphicsRulesWriter->plugin()->rulesFileName()));
     index = ui->mainTabs->indexOf(ui->videoCardsTab);
-    ui->mainTabs->setTabText(index, tr("%1 Preview").arg(m_graphicsRulesWriter->plugin()->databaseFileName()));
+    ui->mainTabs->setTabVisible(index, m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase());
+    ui->cardInDb->setVisible(m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase());
+    ui->cardInDbLabel->setVisible(m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase());
+    if (m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
+        ui->mainTabs->setTabText(index, tr("%1 Preview").arg(m_graphicsRulesWriter->plugin()->databaseFileName()));
+    }
 
     qDebug() << "- Load widget";
     loadWidget();
@@ -343,6 +350,19 @@ void MainWindow::locateGameFiles(const QDir& directory)
         return;
     }
 
+    if (!m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
+        const QStringList companions = m_graphicsRulesWriter->plugin()->companionFileNames();
+        for (const QString& companion : companions) {
+            QFileInfo companionFile(graphicsRulesFile.dir().absoluteFilePath(companion));
+            if (!companionFile.exists() || !companionFile.isReadable()) {
+                setStatus(tr("Cannot find required SGR dependency: %1").arg(companion), false);
+                return;
+            }
+        }
+        setStatus(tr("The Sims 4 installation and SGR dependencies were found."), true);
+        return;
+    }
+
     QFileInfo videoCardsFile = m_graphicsRulesWriter->plugin()->databaseFileName(directory);
     if (!videoCardsFile.exists()) {
         setStatus(tr("Cannot find Video Cards database."), false);
@@ -378,7 +398,9 @@ void MainWindow::tabOpen(int tabIndex)
 
         ui->graphicsRulesText->setPlainText(plainText);
     }
-    else if (ui->mainTabs->currentWidget() == ui->videoCardsTab) {
+    else if (ui->mainTabs->currentWidget() == ui->videoCardsTab &&
+             m_graphicsRulesWriter->plugin() &&
+             m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) {
         QBuffer buffer;
         buffer.open(QIODevice::WriteOnly | QIODevice::Text);
         m_graphicsRulesWriter->videoCardDatabase()->write(&buffer);
@@ -413,21 +435,20 @@ void MainWindow::save()
     qDebug() << "Persisting settings";
     saveWidgetSettings();
 
-    // Make sure devices are in database
+    // Legacy writers can extend their card database. TS4 deliberately keeps GraphicsCards.sgr read-only.
     qDebug() << "Saving files";
-    askAddDevices();
+    if (m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) askAddDevices();
 
     // TODO: Date/timestamp in suffix?
     QString bakSuffix = ".bak";
     bool manualSave = false;
 
     QDir gameDirectory = m_graphicsRulesWriter->gamePath();
-    auto graphicsRulesDir = QFileInfo(m_graphicsRulesWriter->plugin()->rulesFileName(gameDirectory).absolutePath());
-    auto videoCardsDir = QFileInfo(m_graphicsRulesWriter->plugin()->databaseFileName(gameDirectory).absolutePath());
-
-    if (!graphicsRulesDir.isWritable() || !videoCardsDir.isWritable()) {
+    const QDir deploymentDirectory = m_graphicsRulesWriter->plugin()->deploymentDirectory(gameDirectory);
+    if (!deploymentDirectory.exists() && !QDir().mkpath(deploymentDirectory.absolutePath())) {
         manualSave = true;
     }
+    if (!QFileInfo(deploymentDirectory.absolutePath()).isWritable()) manualSave = true;
 
     if (!manualSave) {
         // Save manually if back-ups fail
@@ -526,6 +547,7 @@ void MainWindow::saveGraphicRules()
 
 void MainWindow::saveVideoCards()
 {
+    if (!m_graphicsRulesWriter->plugin() || !m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
     QDir gameDirectory(ui->gamePath->text());
     QFileInfo gameFile = m_graphicsRulesWriter->plugin()->databaseFileName(gameDirectory);
     QString startDir = gameFile.absoluteFilePath();
@@ -563,9 +585,8 @@ void MainWindow::openDestinationDirectory()
 {
     // Game dir
     QDir gameDirectory(ui->gamePath->text());
-    QFileInfo graphicsRulesFile(m_graphicsRulesWriter->plugin()->rulesFileName(gameDirectory));
-    // Use "path()" here for the directory containing the file
-    QUrl fileUrl = QUrl::fromLocalFile(graphicsRulesFile.path());
+    const QDir deploymentDirectory = m_graphicsRulesWriter->plugin()->deploymentDirectory(gameDirectory);
+    QUrl fileUrl = QUrl::fromLocalFile(deploymentDirectory.absolutePath());
     QDesktopServices::openUrl(fileUrl);
 }
 
@@ -579,6 +600,7 @@ void MainWindow::openTemporaryDirectory()
 
 void MainWindow::askAddDevices()
 {
+    if (!m_graphicsRulesWriter->plugin() || !m_graphicsRulesWriter->plugin()->supportsVideoCardDatabase()) return;
     qDebug() << "- Check if all devices present in database";
     QList<GraphicsDevice> missingDevices;
     QStringList missingDeviceNames;
