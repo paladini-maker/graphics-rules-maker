@@ -25,6 +25,7 @@ public:
 private:
     struct Control {
         QString group;
+        QString profile;
         QString option;
         QString initialValue;
         QComboBox* combo = nullptr;
@@ -33,6 +34,9 @@ private:
 
     QList<Control> m_controls;
 
+    void addQualityProfilesPage(QTabWidget* tabs,
+                                const QByteArray& graphicsRules,
+                                const QMap<QString, int>& enumConstants);
     void addOptionsPage(QTabWidget* tabs,
                         const QString& title,
                         const QString& group,
