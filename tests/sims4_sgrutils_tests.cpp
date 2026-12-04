@@ -169,8 +169,8 @@ int main(int argc, char** argv)
             "colorassistcontrast=2\n"
             "colorassistbrightness=2\n"
             "uiscale=100\n"
-            "resolutionwidth=1366\n"
-            "resolutionheight=768\n"
+            "resolutionwidth=1920\n"
+            "resolutionheight=1080\n"
             "resolutionrefresh=0\n"
             "verticalsync=1\n"
             "windowedfullscreen=0\n"
@@ -227,9 +227,9 @@ int main(int argc, char** argv)
                     "Options.ini color-assist contrast must map to EA Medium");
         expectValue(importedGraphics, QStringLiteral("ColorAssistBrightness"), QStringLiteral("$Medium"),
                     "Options.ini color-assist brightness must map to EA Medium");
-        expectValue(importedGraphics, QStringLiteral("ResolutionWidth"), QStringLiteral("1366"),
+        expectValue(importedGraphics, QStringLiteral("ResolutionWidth"), QStringLiteral("1920"),
                     "integer resolution width must import directly");
-        expectValue(importedGraphics, QStringLiteral("ResolutionHeight"), QStringLiteral("768"),
+        expectValue(importedGraphics, QStringLiteral("ResolutionHeight"), QStringLiteral("1080"),
                     "integer resolution height must import directly");
         expectValue(importedGraphics, QStringLiteral("ResolutionRefresh"), QStringLiteral("0"),
                     "integer refresh value zero must import as the user's system-default value");
