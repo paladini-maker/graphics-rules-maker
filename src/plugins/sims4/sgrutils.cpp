@@ -176,7 +176,9 @@ QVariantMap parseQualityProfiles(const QByteArray& source)
     return profiles;
 }
 
-QByteArray patchQualityProfiles(const QByteArray& source, const QVariantMap& overrides)
+QByteArray patchQualityProfiles(const QByteArray& source,
+                                const QVariantMap& overrides,
+                                const QByteArray& commonRules)
 {
     if (source.isEmpty() || overrides.isEmpty()) return source;
 
@@ -197,8 +199,11 @@ QByteArray patchQualityProfiles(const QByteArray& source, const QVariantMap& ove
     QMap<QString, QSet<QString>> allowedValues;
     QString currentOption;
     int optionDepth = 0;
-    for (int i = 0; i < lines.size(); ++i) {
-        QString line = lines.at(i);
+    QByteArray optionSources = source;
+    if (!commonRules.isEmpty()) optionSources.append("\n").append(commonRules);
+    const QStringList optionLines = QString::fromUtf8(optionSources).split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    for (int i = 0; i < optionLines.size(); ++i) {
+        QString line = optionLines.at(i);
         if (line.endsWith(QLatin1Char('\r'))) line.chop(1);
         const QString trimmed = line.trimmed();
         const auto optionMatch = optionRx.match(line);
