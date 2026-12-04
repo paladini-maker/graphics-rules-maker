@@ -61,7 +61,7 @@ QDir Sims4GameWriter::findGameDirectory() const
     }
 
     const QRegularExpression libraryPathRx(
-        QStringLiteral("\\\"path\\\"\\s*\\\"((?:\\\\\\\\.|[^\\\"])*)\\\""));
+        QStringLiteral("\"path\"\\s*\"([^\"]+)\""));
     for (int i = 0; i < steamRoots.size(); ++i) {
         const QString root = steamRoots.at(i);
         const QString steamGame = QDir(root).filePath(QStringLiteral("steamapps/common/The Sims 4"));
