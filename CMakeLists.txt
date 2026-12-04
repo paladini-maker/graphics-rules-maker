@@ -12,7 +12,16 @@ add_subdirectory(src/graphicsrulesmakerui)
 add_subdirectory(src/plugins)
 
 if(WIN32)
-    find_package(ImageMagick REQUIRED COMPONENTS convert)
+    # ImageMagick 6 provides convert.exe; ImageMagick 7 provides magick.exe.
+    find_package(ImageMagick QUIET COMPONENTS convert)
+    if (ImageMagick_convert_EXECUTABLE)
+        set(IMAGEMAGICK_CONVERT_EXECUTABLE "${ImageMagick_convert_EXECUTABLE}")
+    else()
+        find_program(IMAGEMAGICK_CONVERT_EXECUTABLE NAMES magick magick.exe)
+    endif()
+    if (NOT IMAGEMAGICK_CONVERT_EXECUTABLE)
+        message(FATAL_ERROR "ImageMagick was not found. Install ImageMagick 6 (convert) or ImageMagick 7 (magick).")
+    endif()
 
     # Generate NSIS Header
     install(CODE "message(STATUS \"Creating NSIS Header: \\\"${PROJECT_BINARY_DIR}/header.bmp\\\" \")
