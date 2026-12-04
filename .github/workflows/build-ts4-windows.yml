@@ -26,9 +26,49 @@ jobs:
         shell: pwsh
         run: choco install imagemagick --yes --no-progress
 
+      - name: Locate ImageMagick executable
+        shell: pwsh
+        run: |
+          $magick = Get-Command magick.exe -ErrorAction SilentlyContinue
+          $convert = Get-Command convert.exe -ErrorAction SilentlyContinue
+          $imageTool = if ($magick) { $magick.Source } elseif ($convert -and $convert.Source -notlike "$env:WINDIR\\*") { $convert.Source } else { $null }
+
+          if (-not $imageTool) {
+            $roots = @(
+              "$env:ProgramFiles",
+              "${env:ProgramFiles(x86)}",
+              (Join-Path $env:ChocolateyInstall "lib\\imagemagick\\tools")
+            ) | Where-Object { $_ -and (Test-Path $_) }
+
+            foreach ($root in $roots) {
+              $folders = Get-ChildItem -Path (Join-Path $root "ImageMagick*") -Directory -ErrorAction SilentlyContinue
+              foreach ($folder in $folders) {
+                foreach ($name in @("magick.exe", "convert.exe")) {
+                  $candidate = Join-Path $folder.FullName $name
+                  if (Test-Path $candidate) { $imageTool = $candidate; break }
+                }
+                if ($imageTool) { break }
+              }
+              if ($imageTool) { break }
+            }
+          }
+
+          if (-not $imageTool) {
+            $toolsRoot = Join-Path $env:ChocolateyInstall "lib\\imagemagick\\tools"
+            if (Test-Path $toolsRoot) {
+              $candidate = Get-ChildItem -Path $toolsRoot -Filter magick.exe -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($candidate) { $imageTool = $candidate.FullName }
+            }
+          }
+
+          if (-not $imageTool) { throw "ImageMagick executable could not be located after installation." }
+          "IMAGEMAGICK_CONVERT_EXECUTABLE=$imageTool" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Split-Path $imageTool -Parent) | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          Write-Host "Using ImageMagick executable: $imageTool"
+
       - name: Configure
         shell: pwsh
-        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" -DWITH_LEGACY_D3D9=OFF
+        run: cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" -DWITH_LEGACY_D3D9=OFF -DIMAGEMAGICK_CONVERT_EXECUTABLE="$env:IMAGEMAGICK_CONVERT_EXECUTABLE"
 
       - name: Build Release
         run: cmake --build build --config Release --parallel
