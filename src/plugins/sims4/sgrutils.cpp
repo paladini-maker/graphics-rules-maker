@@ -1,7 +1,6 @@
 #include "sgrutils.h"
 #include <QtCore/QRegularExpression>
 #include <QtCore/QStringList>
-#include <QtCore/QPair>
 #include <QtCore/QDebug>
 #include <QtCore/QSet>
 #include <QtCore/QPair>
